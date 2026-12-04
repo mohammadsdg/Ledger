@@ -224,3 +224,6 @@ nav { display: grid; gap: 3px; }
 
 .listAction.MuiIconButton-root { flex: 0 0 28px; width: 28px; height: 32px; padding: 5px; color: var(--muted); }
 .listAction:hover, .listAction:focus-visible { color: var(--accent); }
+
+.stepTitle { width: 0; border: 0; padding: 10px 4px; border-radius: 4px; background: transparent; color: inherit; }
+.stepTitle:focus { background: rgba(255,255,255,.04); }

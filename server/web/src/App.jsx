@@ -249,6 +249,27 @@ function DueDateControl({ taskId, value, onSave }) {
   </>;
 }
 
+function StepRow({ step, onPatch, onDelete, children }) {
+  const [title, setTitle] = useState(step.title);
+  useEffect(() => setTitle(step.title), [step.title]);
+
+  function save() {
+    const clean = title.trim();
+    if (clean && clean !== step.title) onPatch(step.id, { title: clean });
+    else setTitle(step.title);
+  }
+
+  return <div className="stepRow">
+    <Checkbox size="small" checked={step.done} inputProps={{ "aria-label": `Complete ${step.title}` }} onChange={() => onPatch(step.id, { done: !step.done })} />
+    <input className={`stepTitle ${step.done ? "done" : ""}`} aria-label="Step title" value={title} maxLength={500} onChange={(event) => setTitle(event.target.value)} onBlur={save} onKeyDown={(event) => {
+      if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.blur(); }
+      if (event.key === "Escape") { event.stopPropagation(); setTitle(step.title); event.currentTarget.blur(); }
+    }} />
+    {children}
+    <IconButton size="small" aria-label={`Delete ${step.title}`} onClick={() => onDelete(step.id)}><Close fontSize="small" /></IconButton>
+  </div>;
+}
+
 function DetailPane({ task, notificationsReady, onEnableNotifications, onClose, onPatch, onDelete, onAddStep, onPatchStep, onDeleteStep }) {
   const [stepTitle, setStepTitle] = useState("");
   const [title, setTitle] = useState(task?.title || "");
@@ -271,7 +292,7 @@ function DetailPane({ task, notificationsReady, onEnableNotifications, onClose, 
       <IconButton onClick={() => onPatch(task.id, { important: !task.important })}>{task.important ? <Star /> : <StarBorder />}</IconButton>
     </section>
     <section className="detailCard stepsCard">
-      {task.steps?.map((step) => <div className="stepRow" key={step.id}><Checkbox size="small" checked={step.done} onChange={() => onPatchStep(step.id, { done: !step.done })} /><span className={`stepTitle ${step.done ? "done" : ""}`}>{step.title}</span><IconButton size="small" onClick={() => onDeleteStep(step.id)}><Close fontSize="small" /></IconButton></div>)}
+      {task.steps?.map((step) => <StepRow key={step.id} step={step} onPatch={onPatchStep} onDelete={onDeleteStep} />)}
       <form className="addStep" onSubmit={addStep}><Add /><input value={stepTitle} onChange={(e) => setStepTitle(e.target.value)} placeholder="Add step" /></form>
     </section>
     <section className="detailCard actionCard">
