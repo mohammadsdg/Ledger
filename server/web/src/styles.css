@@ -1,273 +1,1431 @@
-:root { color-scheme: dark; --sidebar: #1b1f22; --panel: #1b1f22; --card: #20252a; --line: #2b3034; --accent: #5fb494; --mint: #5fb494; --muted: #93998f; }
-* { box-sizing: border-box; }
-html, body, #root { width: 100%; height: 100%; overflow: hidden; }
-body { margin: 0; background: #14171a; }
-button, input, textarea { font: inherit; }
-button { -webkit-tap-highlight-color: transparent; }
+:root {
+  color-scheme: dark;
+  --sidebar: #1b1f22;
+  --panel: #1b1f22;
+  --card: #20252a;
+  --line: #2b3034;
+  --accent: #5fb494;
+  --mint: #5fb494;
+  --muted: #93998f;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  margin: 0;
+  background: #14171a;
+}
+button,
+input,
+textarea {
+  font: inherit;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
 
-.centerLoader { height: 100%; display: grid; place-items: center; }
-.appShell { height: 100%; min-height: 0; display: grid; grid-template-columns: var(--sidebar-width, 250px) minmax(0, 1fr); background: radial-gradient(circle at 60% -20%, #203029 0, #14171a 42%); animation: appOpen .42s cubic-bezier(.16,1,.3,1) both; }
-.appShell.detailsOpen { grid-template-columns: var(--sidebar-width, 250px) minmax(320px, 1fr) 390px; }
+.centerLoader {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.appShell {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sidebar-width, 250px) minmax(0, 1fr);
+  background: radial-gradient(circle at 60% -20%, #203029 0, #14171a 42%);
+  animation: appOpen 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.appShell.detailsOpen {
+  grid-template-columns: var(--sidebar-width, 250px) minmax(320px, 1fr) 390px;
+}
 
-.sidebar { position: relative; min-width: 0; background: rgba(27, 31, 34, .97); border-right: 1px solid var(--line); padding: 20px 12px; overflow-y: auto; z-index: 20; }
-.sidebarResizeHandle { position: fixed; top: 0; bottom: 0; left: calc(var(--sidebar-width, 250px) - 4px); width: 8px; z-index: 24; cursor: col-resize; touch-action: none; transition: background .16s ease; }
-.sidebarResizeHandle:hover, .resizingSidebar .sidebarResizeHandle { background: rgba(95,180,148,.32); }
-.resizingSidebar, .resizingSidebar * { cursor: col-resize !important; user-select: none !important; }
-.brand { height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 10px 16px; font-size: 17px; font-weight: 700; }
-.brand > span { flex: 1; }
-.logoMark { width: 46px; height: 46px; display: grid; place-items: center; color: var(--accent); font-family: Georgia, "Iowan Old Style", serif; font-size: 38px; line-height: 1; }
-.logoMark.small { width: 29px; height: 29px; font-size: 25px; }
-nav { display: grid; gap: 3px; }
-.navItem { width: 100%; min-height: 43px; border: 0; border-radius: 9px; padding: 0 11px; display: flex; align-items: center; gap: 12px; background: transparent; color: #e9e7e0; cursor: pointer; text-align: left; transition: background .18s ease, transform .18s ease, color .18s ease; }
-.navItem:hover { background: #20252a; transform: translateX(2px); }
-.navItem.active { color: var(--accent); background: rgba(95,180,148,.16); }
-.navItem > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.navItem b { color: var(--muted); font-size: 12px; font-weight: 500; }
-.listHeading { display: flex; align-items: center; justify-content: space-between; margin: 24px 8px 8px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }
-.listNav { height: 43px; padding: 0 8px 0 0; gap: 0; }
-.listNav:hover { transform: none; }
-.listNav > button { min-width: 0; height: 100%; flex: 1; border: 0; background: none; color: inherit; display: flex; align-items: center; gap: 10px; padding: 0 0 0 11px; text-align: left; cursor: pointer; overflow: hidden; }
-.listNav > button span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.listDot { flex: 0 0 auto !important; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); }
-.deleteList.MuiIconButton-root { flex: 0 0 26px; width: 26px; height: 26px; margin-left: 3px; padding: 4px; align-self: center; opacity: 0; }
-.deleteList svg { font-size: 16px; }
-.listNav:hover .deleteList { opacity: 1; }
+.sidebar {
+  position: relative;
+  min-width: 0;
+  background: rgba(27, 31, 34, 0.97);
+  border-right: 1px solid var(--line);
+  padding: 20px 12px;
+  overflow-y: auto;
+  z-index: 20;
+}
+.sidebarResizeHandle {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sidebar-width, 250px) - 4px);
+  width: 8px;
+  z-index: 24;
+  cursor: col-resize;
+  touch-action: none;
+  transition: background 0.16s ease;
+}
+.sidebarResizeHandle:hover,
+.resizingSidebar .sidebarResizeHandle {
+  background: rgba(95, 180, 148, 0.32);
+}
+.resizingSidebar,
+.resizingSidebar * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.brand {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 16px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.brand > span {
+  flex: 1;
+}
+.logoMark {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 38px;
+  line-height: 1;
+}
+.logoMark.small {
+  width: 29px;
+  height: 29px;
+  font-size: 25px;
+}
+nav {
+  display: grid;
+  gap: 3px;
+}
+.navItem {
+  width: 100%;
+  min-height: 43px;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  color: #e9e7e0;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+.navItem:hover {
+  background: #20252a;
+  transform: translateX(2px);
+}
+.navItem.active {
+  color: var(--accent);
+  background: rgba(95, 180, 148, 0.16);
+}
+.navItem > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.navItem b {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.listHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 24px 8px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.listNav {
+  height: 43px;
+  padding: 0 8px 0 0;
+  gap: 0;
+}
+.listNav:hover {
+  transform: none;
+}
+.listNav > button {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  border: 0;
+  background: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.listNav > button span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.listDot {
+  flex: 0 0 auto !important;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+}
 
-.taskArea { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; touch-action: pan-y; }
-.topbar { min-height: 104px; display: flex; align-items: center; padding: 28px clamp(20px, 5vw, 60px) 18px; gap: 14px; }
-.topbar h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.04em; }
-.topbar span { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
-.topbar .dateLine { display: flex; align-items: center; gap: 8px; min-height: 19px; }
-.topbar .dateLine > span { margin-top: 0; }
-.syncBadge { position: relative; width: 14px; height: 14px; flex: 0 0 14px; margin: 3px 0 0; opacity: 1; transition: opacity .25s ease, transform .25s cubic-bezier(.16,1,.3,1); }
-.syncBadge i { position: absolute; inset: 2px; border-radius: 50%; }
-.syncBadge.idle { opacity: 0; transform: scale(.6); }
-.syncBadge.syncing { border-radius: 50%; background: conic-gradient(from 45deg, transparent 0 28%, var(--accent) 45% 74%, transparent 88%); animation: syncOrbit .75s linear infinite; filter: drop-shadow(0 0 4px rgba(95,180,148,.38)); }
-.syncBadge.syncing i { background: var(--sidebar); }
-.syncBadge.offline i { inset: 4px; background: #f5ad67; box-shadow: 0 0 0 3px rgba(245,173,103,.12); animation: offlineBreathe 2.4s ease-in-out infinite; }
-.menuButton { display: none !important; }
-.taskScroller { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 0 clamp(20px, 5vw, 60px) 70px; }
-.quickAdd { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 16px; margin-bottom: 18px; background: rgba(27,31,34,.92); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.12); transition: border-color .2s, box-shadow .2s; }
-.quickAdd:focus-within { border-color: var(--accent); box-shadow: 0 12px 35px rgba(95,180,148,.12); }
-.quickAdd svg { color: var(--accent); }
-.quickAdd input { min-width: 0; flex: 1; border: 0; outline: 0; background: none; color: #e9e7e0; font-size: 15px; }
-.quickAdd button { border: 0; background: var(--accent); color: #0d120f; border-radius: 8px; padding: 7px 13px; font-weight: 700; cursor: pointer; opacity: 0; transform: translateX(5px); transition: .18s; }
-.quickAdd:focus-within button { opacity: 1; transform: none; }
-.taskList { display: grid; gap: 7px; }
-.taskRow { min-height: 58px; display: flex; align-items: center; gap: 8px; padding: 5px 7px; border: 1px solid transparent; border-radius: 11px; background: rgba(27,31,34,.94); cursor: pointer; animation: taskIn .28s cubic-bezier(.2,.8,.2,1) both; transition: transform .18s ease, background .18s ease, border-color .18s ease; }
-.taskRow:hover { transform: translateY(-1px); background: #20252a; border-color: #343a3d; }
-.checkButton { color: var(--accent) !important; }
-.taskCopy { min-width: 0; flex: 1; display: grid; gap: 5px; }
-.taskTitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.taskMeta { display: flex; flex-wrap: wrap; gap: 5px 10px; color: var(--muted); font-size: 11px; }
-.taskMeta i { display: inline-flex; gap: 3px; align-items: center; font-style: normal; white-space: nowrap; }
-.taskMeta i.dueBadge { color: #e9c292; background: rgba(226,191,141,.1); border-radius: 10px; padding: 2px 7px; }
-.taskMeta i.missed { color: #f5ad67; background: rgba(245,173,103,.1); border-radius: 10px; padding: 1px 6px; }
-.completed .taskTitle { text-decoration: line-through; color: var(--muted); }
-.completedSection { margin-top: 10px; }
-.completedToggle { width: 100%; min-height: 49px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-bottom: 1px solid #34383b; background: transparent; color: #e9e7e0; cursor: pointer; text-align: left; transition: color .18s ease, background .18s ease; }
-.completedToggle:hover { color: var(--accent); background: rgba(255,255,255,.018); }
-.completedToggle svg { margin-left: -6px; color: var(--muted); font-size: 20px; transition: transform .22s cubic-bezier(.2,.8,.2,1), color .18s ease; }
-.completedSection.open .completedToggle svg { color: var(--accent); transform: rotate(90deg); }
-.completedToggle strong { font-size: 14px; font-weight: 600; }
-.completedToggle span { color: var(--muted); font-size: 13px; }
-.completedTasks { display: grid; gap: 7px; padding-top: 8px; animation: completedIn .22s cubic-bezier(.2,.8,.2,1) both; }
-.starButton { color: var(--accent) !important; }
-.empty { padding: 70px 20px; text-align: center; color: var(--muted); animation: fadeIn .3s ease; }
-.empty > svg { font-size: 42px; opacity: .45; }
-.empty h2 { color: #e9e7e0; margin: 12px 0 4px; font-size: 18px; }.empty p { margin: 0; font-size: 13px; }
+.taskArea {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+.topbar {
+  min-height: 104px;
+  display: flex;
+  align-items: center;
+  padding: 28px clamp(20px, 5vw, 60px) 18px;
+  gap: 14px;
+}
+.topbar h1 {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: -0.04em;
+}
+.topbar span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.topbar .dateLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 19px;
+}
+.topbar .dateLine > span {
+  margin-top: 0;
+}
+.syncBadge {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  margin: 3px 0 0;
+  opacity: 1;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.syncBadge i {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+}
+.syncBadge.idle {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.syncBadge.syncing {
+  border-radius: 50%;
+  background: conic-gradient(
+    from 45deg,
+    transparent 0 28%,
+    var(--accent) 45% 74%,
+    transparent 88%
+  );
+  animation: syncOrbit 0.75s linear infinite;
+  filter: drop-shadow(0 0 4px rgba(95, 180, 148, 0.38));
+}
+.syncBadge.syncing i {
+  background: var(--sidebar);
+}
+.syncBadge.offline i {
+  inset: 4px;
+  background: #f5ad67;
+  box-shadow: 0 0 0 3px rgba(245, 173, 103, 0.12);
+  animation: offlineBreathe 2.4s ease-in-out infinite;
+}
+.menuButton {
+  display: none !important;
+}
+.taskScroller {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 clamp(20px, 5vw, 60px) 70px;
+}
+.quickAdd {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 0 16px;
+  margin-bottom: 18px;
+  background: rgba(27, 31, 34, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.quickAdd:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 12px 35px rgba(95, 180, 148, 0.12);
+}
+.quickAdd svg {
+  color: var(--accent);
+}
+.quickAdd input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #e9e7e0;
+  font-size: 15px;
+}
+.quickAdd button {
+  border: 0;
+  background: var(--accent);
+  color: #0d120f;
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateX(5px);
+  transition: 0.18s;
+}
+.quickAdd:focus-within button {
+  opacity: 1;
+  transform: none;
+}
+.taskList {
+  display: grid;
+  gap: 7px;
+}
+.taskRow {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: rgba(27, 31, 34, 0.94);
+  cursor: pointer;
+  animation: taskIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+.taskRow:hover {
+  transform: translateY(-1px);
+  background: #20252a;
+  border-color: #343a3d;
+}
+.checkButton {
+  color: var(--accent) !important;
+}
+.taskCopy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.taskTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.taskMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.taskMeta i {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-style: normal;
+  white-space: nowrap;
+}
+.taskMeta i.dueBadge {
+  color: #e9c292;
+  background: rgba(226, 191, 141, 0.1);
+  border-radius: 10px;
+  padding: 2px 7px;
+}
+.taskMeta i.missed {
+  color: #f5ad67;
+  background: rgba(245, 173, 103, 0.1);
+  border-radius: 10px;
+  padding: 1px 6px;
+}
+.completed .taskTitle {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.completedSection {
+  margin-top: 10px;
+}
+.completedToggle {
+  width: 100%;
+  min-height: 49px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid #34383b;
+  background: transparent;
+  color: #e9e7e0;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    color 0.18s ease,
+    background 0.18s ease;
+}
+.completedToggle:hover {
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.018);
+}
+.completedToggle svg {
+  margin-left: -6px;
+  color: var(--muted);
+  font-size: 20px;
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.18s ease;
+}
+.completedSection.open .completedToggle svg {
+  color: var(--accent);
+  transform: rotate(90deg);
+}
+.completedToggle strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.completedToggle span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.completedTasks {
+  display: grid;
+  gap: 7px;
+  padding-top: 8px;
+  animation: completedIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.starButton {
+  color: var(--accent) !important;
+}
+.empty {
+  padding: 70px 20px;
+  text-align: center;
+  color: var(--muted);
+  animation: fadeIn 0.3s ease;
+}
+.empty > svg {
+  font-size: 42px;
+  opacity: 0.45;
+}
+.empty h2 {
+  color: #e9e7e0;
+  margin: 12px 0 4px;
+  font-size: 18px;
+}
+.empty p {
+  margin: 0;
+  font-size: 13px;
+}
 
-.detailPane { height: 100%; min-width: 0; background: var(--panel); border-left: 1px solid var(--line); padding: 12px; overflow-y: auto; animation: detailIn .28s cubic-bezier(.2,.8,.2,1); z-index: 15; }
-.detailHeader { height: 48px; display: flex; align-items: center; color: var(--muted); font-size: 13px; }.detailHeader span { flex: 1; }.detailHeader > button:first-child { display: none; }
-.detailCard { margin-bottom: 9px; background: var(--card); border: 1px solid rgba(255,255,255,.025); border-radius: 10px; overflow: hidden; }
-.taskHeadline { min-height: 64px; display: flex; align-items: center; padding: 7px; }.taskHeadline .MuiInputBase-root { font-size: 16px; font-weight: 600; }.taskHeadline .MuiInput-root:before, .taskHeadline .MuiInput-root:after { display: none; }
-.stepRow { display: flex; min-height: 43px; align-items: center; padding: 0 8px; border-bottom: 1px solid var(--line); font-size: 13px; }.stepRow .stepTitle { flex: 1; min-width: 0; overflow-wrap: anywhere; }.stepRow .done { color: var(--muted); text-decoration: line-through; }
-.addStep { height: 49px; display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--accent); }.addStep input { flex: 1; border: 0; outline: 0; background: none; color: #e9e7e0; }
-.actionCard button { min-height: 55px; width: 100%; border: 0; background: transparent; color: var(--muted); padding: 0 17px; display: flex; align-items: center; gap: 15px; cursor: pointer; text-align: left; transition: background .18s, color .18s; }.actionCard button:hover { background: #252a2e; color: #fff; }.actionCard button.selected { color: var(--accent); }.actionCard button span { flex: 1; }
-.reminderRow { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 9px 13px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: #e9e7e0; cursor: pointer; text-align: left; transition: background .18s ease; }
-.reminderRow:hover { background: #252a2e; }
-.reminderIcon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; color: var(--muted); background: rgba(255,255,255,.035); transition: color .18s ease, background .18s ease, transform .18s ease; }
-.reminderRow:hover .reminderIcon { transform: scale(1.04); }
-.reminderIcon.ready, .reminderRow.hasValue .reminderIcon { color: var(--accent); background: rgba(95,180,148,.13); }
-.reminderIcon svg { font-size: 21px; }
-.reminderCopy { min-width: 0; flex: 1; }
-.reminderCopy strong, .reminderCopy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reminderCopy strong { font-size: 14px; font-weight: 500; }
-.reminderCopy small { margin-top: 4px; color: var(--accent); font-size: 11px; }
-.reminderChevron { color: #6f756f; font-size: 19px !important; }
-.dueDateRow { min-height: 68px; }
-.pickerRow { min-height: 61px; display: grid; grid-template-columns: 29px minmax(0,1fr); align-items: center; gap: 8px; padding: 7px 13px; border-bottom: 1px solid var(--line); color: var(--muted); }.pickerRow:last-child { border: 0; }.pickerRow > .MuiFormControl-root, .pickerRow > .MuiInputBase-root { width: 100%; }.pickerRow .MuiOutlinedInput-notchedOutline { border-color: transparent !important; }.pickerRow .MuiInputBase-root:hover { background: rgba(255,255,255,.025); }
-.pickerRow .notificationOn { color: var(--mint); filter: drop-shadow(0 0 7px rgba(101,214,173,.4)); }
-.reminderDialog .MuiDialog-paper { border-radius: 18px; background: #1b1f22; background-image: none; overflow: hidden; }
-.reminderDialog .MuiDialogTitle-root { padding-bottom: 12px; font-size: 19px; font-weight: 650; }
-.reminderDialog .MuiDialogContent-root { padding: 16px 20px 10px; border-color: var(--line); }
-.reminderSteps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-.reminderSteps span { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.025); color: var(--muted); font-size: 12px; transition: background .18s ease, color .18s ease; }
-.reminderSteps b { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #30363a; font-size: 11px; }
-.reminderSteps .active { color: #e9e7e0; background: rgba(95,180,148,.12); }
-.reminderSteps .active b, .reminderSteps .done b { color: #101512; background: var(--accent); }
-.reminderSteps .done { color: var(--accent); }
-.reminderPicker { min-height: 292px; display: grid; place-items: center; animation: fadeIn .2s ease; }
-.reminderDateSummary { min-height: 46px; display: flex; align-items: center; gap: 9px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--accent); font-size: 13px; }
-.reminderDateSummary > svg { font-size: 19px; }
-.reminderDateSummary > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reminderTimePreview { display: flex; align-items: baseline; justify-content: center; gap: 8px; min-height: 31px; padding-top: 12px; color: var(--accent); }
-.reminderTimePreview strong { font-size: 16px; font-weight: 650; }
-.reminderTimePreview span { color: var(--muted); font-size: 10px; }
-.reminderPeriod { display: flex !important; justify-content: center; margin: 10px auto 2px; }
-.reminderPeriod .MuiToggleButton-root { min-width: 78px; min-height: 40px; color: #e9e7e0; border-color: var(--line); font-weight: 700; }
-.reminderPeriod .MuiToggleButton-root.Mui-selected { color: #102019; background: var(--accent); }
-.reminderPeriod .MuiToggleButton-root.Mui-selected:hover { background: #78c9a8; }
-.timePicker { min-height: 254px; }
-.dueDateHeading { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 2px; color: var(--accent); font-size: 13px; }
-.dueDateHeading svg { font-size: 19px; }
-.dueDatePicker { min-height: 306px; }
-.reminderError { margin: 4px 0 6px; color: #ef9a9a; font-size: 12px; text-align: center; }
-.reminderActions { padding: 11px 14px 13px !important; }
-.reminderActions > span { flex: 1; }
-.noteCard { padding: 12px; }.noteCard .MuiOutlinedInput-notchedOutline { border: 0; }
-.detailFooter { min-height: 55px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; color: var(--muted); font-size: 11px; }
+.detailPane {
+  height: 100%;
+  min-width: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 12px;
+  overflow-y: auto;
+  animation: detailIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 15;
+}
+.detailHeader {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.detailHeader span {
+  flex: 1;
+}
+.detailHeader > button:first-child {
+  display: none;
+}
+.detailCard {
+  margin-bottom: 9px;
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, 0.025);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.taskHeadline {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 7px;
+}
+.taskHeadline .MuiInputBase-root {
+  font-size: 16px;
+  font-weight: 600;
+}
+.taskHeadline .MuiInput-root:before,
+.taskHeadline .MuiInput-root:after {
+  display: none;
+}
+.stepRow {
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.stepRow .stepTitle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stepRow .done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.addStep {
+  height: 49px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  color: var(--accent);
+}
+.addStep input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #e9e7e0;
+}
+.actionCard button {
+  min-height: 55px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 17px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.actionCard button:hover {
+  background: #252a2e;
+  color: #fff;
+}
+.actionCard button.selected {
+  color: var(--accent);
+}
+.actionCard button span {
+  flex: 1;
+}
+.reminderRow {
+  width: 100%;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: #e9e7e0;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s ease;
+}
+.reminderRow:hover {
+  background: #252a2e;
+}
+.reminderIcon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.035);
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    transform 0.18s ease;
+}
+.reminderRow:hover .reminderIcon {
+  transform: scale(1.04);
+}
+.reminderIcon.ready,
+.reminderRow.hasValue .reminderIcon {
+  color: var(--accent);
+  background: rgba(95, 180, 148, 0.13);
+}
+.reminderIcon svg {
+  font-size: 21px;
+}
+.reminderCopy {
+  min-width: 0;
+  flex: 1;
+}
+.reminderCopy strong,
+.reminderCopy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reminderCopy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.reminderCopy small {
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: 11px;
+}
+.reminderChevron {
+  color: #6f756f;
+  font-size: 19px !important;
+}
+.dueDateRow {
+  min-height: 68px;
+}
+.pickerRow {
+  min-height: 61px;
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.pickerRow:last-child {
+  border: 0;
+}
+.pickerRow > .MuiFormControl-root,
+.pickerRow > .MuiInputBase-root {
+  width: 100%;
+}
+.pickerRow .MuiOutlinedInput-notchedOutline {
+  border-color: transparent !important;
+}
+.pickerRow .MuiInputBase-root:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+.pickerRow .notificationOn {
+  color: var(--mint);
+  filter: drop-shadow(0 0 7px rgba(101, 214, 173, 0.4));
+}
+.reminderDialog .MuiDialog-paper {
+  border-radius: 18px;
+  background: #1b1f22;
+  background-image: none;
+  overflow: hidden;
+}
+.reminderDialog .MuiDialogTitle-root {
+  padding-bottom: 12px;
+  font-size: 19px;
+  font-weight: 650;
+}
+.reminderDialog .MuiDialogContent-root {
+  padding: 16px 20px 10px;
+  border-color: var(--line);
+}
+.reminderSteps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.reminderSteps span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-size: 12px;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+.reminderSteps b {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #30363a;
+  font-size: 11px;
+}
+.reminderSteps .active {
+  color: #e9e7e0;
+  background: rgba(95, 180, 148, 0.12);
+}
+.reminderSteps .active b,
+.reminderSteps .done b {
+  color: #101512;
+  background: var(--accent);
+}
+.reminderSteps .done {
+  color: var(--accent);
+}
+.reminderPicker {
+  min-height: 292px;
+  display: grid;
+  place-items: center;
+  animation: fadeIn 0.2s ease;
+}
+.reminderDateSummary {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.reminderDateSummary > svg {
+  font-size: 19px;
+}
+.reminderDateSummary > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reminderTimePreview {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  min-height: 31px;
+  padding-top: 12px;
+  color: var(--accent);
+}
+.reminderTimePreview strong {
+  font-size: 16px;
+  font-weight: 650;
+}
+.reminderTimePreview span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.reminderPeriod {
+  display: flex !important;
+  justify-content: center;
+  margin: 10px auto 2px;
+}
+.reminderPeriod .MuiToggleButton-root {
+  min-width: 78px;
+  min-height: 40px;
+  color: #e9e7e0;
+  border-color: var(--line);
+  font-weight: 700;
+}
+.reminderPeriod .MuiToggleButton-root.Mui-selected {
+  color: #102019;
+  background: var(--accent);
+}
+.reminderPeriod .MuiToggleButton-root.Mui-selected:hover {
+  background: #78c9a8;
+}
+.timePicker {
+  min-height: 254px;
+}
+.dueDateHeading {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.dueDateHeading svg {
+  font-size: 19px;
+}
+.dueDatePicker {
+  min-height: 306px;
+}
+.reminderError {
+  margin: 4px 0 6px;
+  color: #ef9a9a;
+  font-size: 12px;
+  text-align: center;
+}
+.reminderActions {
+  padding: 11px 14px 13px !important;
+}
+.reminderActions > span {
+  flex: 1;
+}
+.noteCard {
+  padding: 12px;
+}
+.noteCard .MuiOutlinedInput-notchedOutline {
+  border: 0;
+}
+.detailFooter {
+  min-height: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
 
-.loginPage { min-height: 100%; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 0, #22342c, #14171a 55%); }
-.loginCard { width: min(100%, 370px); display: grid; gap: 17px; padding: 36px; border: 1px solid var(--line); border-radius: 18px; background: rgba(27,31,34,.96); box-shadow: 0 30px 80px rgba(0,0,0,.3); animation: loginIn .45s cubic-bezier(.2,.8,.2,1); }.loginCard .logoMark { margin-bottom: 4px; }.loginCard h1 { margin: 0; font-family: Georgia, "Iowan Old Style", serif; font-size: 30px; }.loginCard > p { margin: -12px 0 7px; color: var(--muted); }
-.scrim { display: none; }
+.loginPage {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 0, #22342c, #14171a 55%);
+}
+.loginCard {
+  width: min(100%, 370px);
+  display: grid;
+  gap: 17px;
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(27, 31, 34, 0.96);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+  animation: loginIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.loginCard .logoMark {
+  margin-bottom: 4px;
+}
+.loginCard h1 {
+  margin: 0;
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 30px;
+}
+.loginCard > p {
+  margin: -12px 0 7px;
+  color: var(--muted);
+}
+.scrim {
+  display: none;
+}
 
-@keyframes taskIn { from { opacity: 0; transform: translateY(7px); } }
-@keyframes detailIn { from { opacity: 0; transform: translateX(24px); } }
-@keyframes loginIn { from { opacity: 0; transform: translateY(12px) scale(.985); } }
-@keyframes fadeIn { from { opacity: 0; } }
-@keyframes completedIn { from { opacity: 0; transform: translateY(-5px); } }
-@keyframes appOpen { from { opacity: 0; transform: scale(.992); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes syncOrbit { to { transform: rotate(1turn); } }
-@keyframes offlineBreathe { 50% { opacity: .55; transform: scale(.82); } }
+@keyframes taskIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@keyframes detailIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes loginIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes completedIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@keyframes appOpen {
+  from {
+    opacity: 0;
+    transform: scale(0.992);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes syncOrbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes offlineBreathe {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
 
 @media (max-width: 1050px) {
-  .appShell.detailsOpen { grid-template-columns: var(--sidebar-width, 220px) minmax(280px, 1fr) 350px; }
-  .appShell { grid-template-columns: var(--sidebar-width, 220px) minmax(0,1fr); }
+  .appShell.detailsOpen {
+    grid-template-columns: var(--sidebar-width, 220px) minmax(280px, 1fr) 350px;
+  }
+  .appShell {
+    grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr);
+  }
 }
 @media (max-width: 800px) {
-  .appShell, .appShell.detailsOpen { display: block; }
-  .appShell { height: 100dvh; }
-  .sidebar { position: fixed; inset: 0 auto 0 0; width: min(86vw, 300px); transform: translate3d(-105%,0,0); transition: transform .34s cubic-bezier(.16,1,.3,1); box-shadow: 12px 0 45px rgba(0,0,0,.35); will-change: transform; backface-visibility: hidden; }.sidebar.open { transform: translate3d(0,0,0); }
-  .sidebarResizeHandle { display: none; }
-  .scrim { display: block; position: fixed; inset: 0; z-index: 19; border: 0; background: rgba(0,0,0,.55); animation: fadeIn .3s ease-out; }
-  .menuButton { display: inline-flex !important; margin-left: -9px !important; }
-  .topbar { min-height: 106px; padding-top: max(20px, env(safe-area-inset-top)); align-items: flex-start; }
-  .topbar .dateLine { margin-top: 5px; letter-spacing: .025em; }
-  .taskArea { height: 100%; }
-  .taskScroller { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-  .taskRow:active { transform: scale(.99); background: #283331; }
-  .completed .taskTitle { color: var(--muted); }
-  .detailPane { position: fixed; inset: 0; width: 100%; border: 0; padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); background: #1b1f22; z-index: 30; animation-duration: .34s; animation-timing-function: cubic-bezier(.16,1,.3,1); will-change: transform, opacity; }
-  .detailHeader { position: sticky; top: 0; z-index: 2; background: #1b1f22; }.detailHeader > button:first-child { display: inline-flex; }
-  .deleteList.MuiIconButton-root { opacity: 1; }
+  .appShell,
+  .appShell.detailsOpen {
+    display: block;
+  }
+  .appShell {
+    height: 100dvh;
+  }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(86vw, 300px);
+    transform: translate3d(-105%, 0, 0);
+    transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 12px 0 45px rgba(0, 0, 0, 0.35);
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+  .sidebar.open {
+    transform: translate3d(0, 0, 0);
+  }
+  .sidebarResizeHandle {
+    display: none;
+  }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    border: 0;
+    background: rgba(0, 0, 0, 0.55);
+    animation: fadeIn 0.3s ease-out;
+  }
+  .menuButton {
+    display: inline-flex !important;
+    margin-left: -9px !important;
+  }
+  .topbar {
+    min-height: 106px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    align-items: flex-start;
+  }
+  .topbar .dateLine {
+    margin-top: 5px;
+    letter-spacing: 0.025em;
+  }
+  .taskArea {
+    height: 100%;
+  }
+  .taskScroller {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+  .taskRow:active {
+    transform: scale(0.99);
+    background: #283331;
+  }
+  .completed .taskTitle {
+    color: var(--muted);
+  }
+  .detailPane {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    padding: max(6px, env(safe-area-inset-top)) 8px
+      max(8px, env(safe-area-inset-bottom));
+    background: #1b1f22;
+    z-index: 30;
+    animation-duration: 0.34s;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform, opacity;
+  }
+  .detailHeader {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #1b1f22;
+  }
+  .detailHeader > button:first-child {
+    display: inline-flex;
+  }
 }
 @media (max-width: 480px) {
-  .topbar, .taskScroller { padding-left: 12px; padding-right: 12px; }
-  .topbar h1 { font-size: 28px; }
-  .quickAdd { margin-bottom: 12px; }
-  .quickAdd button { opacity: 1; transform: none; }
-  .taskRow { min-height: 62px; border-radius: 9px; }.taskMeta { gap: 5px 7px; max-width: 100%; }
-  .loginCard { padding: 28px 22px; }
-  .MuiDialog-paper:has(.MuiPickersLayout-root) { width: calc(100% - 16px); max-height: calc(100% - 16px); margin: 8px; border-radius: 16px; }
-  .MuiPickersLayout-root { width: 100%; max-width: 100%; }
-  .reminderDialog .MuiDialog-paper { width: calc(100% - 16px); max-height: calc(100% - 16px); margin: 8px; }
-  .reminderDialog .MuiDialogTitle-root { padding: 16px 16px 10px; }
-  .reminderDialog .MuiDialogContent-root { padding: 12px 8px 6px; }
-  .reminderSteps { margin: 0 6px 4px; }
-  .reminderDateSummary { margin: 8px 6px 0; }
-  .reminderPicker { min-height: 276px; }
-  .reminderActions { padding: 9px 8px 11px !important; }
-  .reminderActions .MuiButton-root { min-width: 0; padding-left: 10px; padding-right: 10px; font-size: 12px; }
+  .topbar,
+  .taskScroller {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .topbar h1 {
+    font-size: 28px;
+  }
+  .quickAdd {
+    margin-bottom: 12px;
+  }
+  .quickAdd button {
+    opacity: 1;
+    transform: none;
+  }
+  .taskRow {
+    min-height: 62px;
+    border-radius: 9px;
+  }
+  .taskMeta {
+    gap: 5px 7px;
+    max-width: 100%;
+  }
+  .loginCard {
+    padding: 28px 22px;
+  }
+  .MuiDialog-paper:has(.MuiPickersLayout-root) {
+    width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+    margin: 8px;
+    border-radius: 16px;
+  }
+  .MuiPickersLayout-root {
+    width: 100%;
+    max-width: 100%;
+  }
+  .reminderDialog .MuiDialog-paper {
+    width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+    margin: 8px;
+  }
+  .reminderDialog .MuiDialogTitle-root {
+    padding: 16px 16px 10px;
+  }
+  .reminderDialog .MuiDialogContent-root {
+    padding: 12px 8px 6px;
+  }
+  .reminderSteps {
+    margin: 0 6px 4px;
+  }
+  .reminderDateSummary {
+    margin: 8px 6px 0;
+  }
+  .reminderPicker {
+    min-height: 276px;
+  }
+  .reminderActions {
+    padding: 9px 8px 11px !important;
+  }
+  .reminderActions .MuiButton-root {
+    min-width: 0;
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 12px;
+  }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
-.sidebar { display:flex; flex-direction:column; }
-.sidebarExtras { margin-top:auto; padding-top:24px; }
-.appShell { background-image:linear-gradient(#14171ab8,#14171ae6),var(--wallpaper),radial-gradient(circle at 60% -20%,#203029,#14171a 42%); background-position:center; background-size:cover; }
-.backgroundActions { margin-left:auto; display:flex; }
-.calendarPanel { width:min(100%,420px); margin:0 0 20px; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; }
-.calendarToolbar { display:flex; align-items:center; gap:2px; margin-bottom:12px; }
-.calendarToolbar h2 { flex:1; margin:0; text-align:center; font-size:16px; font-weight:600; text-transform:capitalize; }
-.calendarToolbar .MuiButton-root { margin-left:8px; text-transform:none; }
-.calendarGrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
-.calendarWeekday { text-align:center; padding:8px 0; font-size:11px; color:var(--muted); }
-.calendarDay { position:relative; min-width:0; height:44px; border:1px solid transparent; border-radius:10px; background:none; color:#e9e7e0; font:inherit; cursor:pointer; transition:background .15s; }
-.calendarDay:hover { background:#2b3932; }
-.calendarDay.today { border-color:#527e69; }
-.calendarDay.selected { background:var(--accent); color:#102019; font-weight:700; }
-.calendarDay i { position:absolute; width:4px; height:4px; border-radius:50%; background:currentColor; bottom:4px; left:calc(50% - 2px); }
-.mobileNavTrigger { display:none; }
-*:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-.taskRow { -webkit-tap-highlight-color:transparent; }
-.stepRow { animation:taskIn .2s ease; }
-@media(max-width:800px) {
- .menuButton { display:none!important; }
- .mobileNavTrigger { position:fixed; bottom:calc(16px + env(safe-area-inset-bottom)); left:16px; z-index:18; display:flex; align-items:center; gap:8px; min-height:48px; padding:10px 18px; border:1px solid #49705d; border-radius:26px; background:#253c30; color:#e9e7e0; box-shadow:0 6px 20px #0006; }
- .detailsOpen .mobileNavTrigger { display:none; }
- .sidebar { width:100%; padding-top:max(20px,env(safe-area-inset-top)); background:var(--sidebar); }
- .sidebar.open { box-shadow:none; }
- .sidebarExtras { padding-bottom:env(safe-area-inset-bottom); }
- .taskScroller { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
- .topbar h1 { font-family:inherit; }
- .calendarPanel { margin:0 auto 16px; width:100%; max-width:420px; padding:10px; }
- .topbar { gap:6px; }
- .backgroundActions .MuiIconButton-root { min-height:44px; min-width:44px; }
+.sidebar {
+  display: flex;
+  flex-direction: column;
 }
-.taskArea { container-type:inline-size; }
+.sidebarExtras {
+  margin-top: auto;
+  padding-top: 24px;
+}
+.appShell {
+  background-image:
+    linear-gradient(#14171ab8, #14171ae6), var(--wallpaper),
+    radial-gradient(circle at 60% -20%, #203029, #14171a 42%);
+  background-position: center;
+  background-size: cover;
+}
+.backgroundActions {
+  margin-left: auto;
+  display: flex;
+}
+.calendarPanel {
+  width: min(100%, 420px);
+  margin: 0 0 20px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.calendarToolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+.calendarToolbar h2 {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.calendarToolbar .MuiButton-root {
+  margin-left: 8px;
+  text-transform: none;
+}
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calendarWeekday {
+  text-align: center;
+  padding: 8px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.calendarDay {
+  position: relative;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: #e9e7e0;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.calendarDay:hover {
+  background: #2b3932;
+}
+.calendarDay.today {
+  border-color: #527e69;
+}
+.calendarDay.selected {
+  background: var(--accent);
+  color: #102019;
+  font-weight: 700;
+}
+.calendarDay i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  bottom: 4px;
+  left: calc(50% - 2px);
+}
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.taskRow {
+  -webkit-tap-highlight-color: transparent;
+}
+.stepRow {
+  animation: taskIn 0.2s ease;
+}
+@media (max-width: 800px) {
+  .sidebar {
+    width: 100%;
+    padding-top: max(20px, env(safe-area-inset-top));
+    background: var(--sidebar);
+  }
+  .sidebar.open {
+    box-shadow: none;
+  }
+  .sidebarExtras {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .taskScroller {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .topbar h1 {
+    font-family: inherit;
+  }
+  .calendarPanel {
+    margin: 0 auto 16px;
+    width: 100%;
+    max-width: 420px;
+    padding: 10px;
+  }
+  .topbar {
+    gap: 6px;
+  }
+  .backgroundActions .MuiIconButton-root {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.taskArea {
+  container-type: inline-size;
+}
 @container (min-width:700px) {
- .calendarView { display:grid; grid-template-columns:360px minmax(0,1fr); grid-template-rows:52px auto; align-content:start; column-gap:24px; row-gap:16px; }
- .calendarView .calendarPanel { grid-column:1; grid-row:1 / span 2; margin:0; align-self:start; }
- .calendarView .quickAdd { grid-column:2; grid-row:1; margin:0; }
- .calendarView .taskList { grid-column:2; grid-row:2; align-content:start; }
+  .calendarView {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-rows: 52px auto;
+    align-content: start;
+    column-gap: 24px;
+    row-gap: 16px;
+  }
+  .calendarView .calendarPanel {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    margin: 0;
+    align-self: start;
+  }
+  .calendarView .quickAdd {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .calendarView .taskList {
+    grid-column: 2;
+    grid-row: 2;
+    align-content: start;
+  }
 }
 
-.listAction.MuiIconButton-root { flex: 0 0 28px; width: 28px; height: 32px; padding: 5px; color: var(--muted); }
-.listAction:hover, .listAction:focus-visible { color: var(--accent); }
+.listAction.MuiIconButton-root {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 32px;
+  padding: 5px;
+  color: var(--muted);
+}
+.listAction:hover,
+.listAction:focus-visible {
+  color: var(--accent);
+}
 
-.stepTitle { width: 0; border: 0; padding: 10px 4px; border-radius: 4px; background: transparent; color: inherit; }
-.stepTitle:focus { background: rgba(255,255,255,.04); }
+.stepTitle {
+  width: 0;
+  border: 0;
+  padding: 10px 4px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+.stepTitle:focus {
+  background: rgba(255, 255, 255, 0.04);
+}
 
-.menuLabel { padding: 8px 16px; color: var(--muted); font-size: 12px; }
-.taskMenuButton { color: var(--muted) !important; }
+.menuLabel {
+  padding: 8px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.taskMenuButton {
+  color: var(--muted) !important;
+}
 
 /* Quiet rows and a fixed capture field keep long lists easy to scan. */
-.quickAdd { position: sticky; top: 0; z-index: 3; background: #1b1f22; }
-.quickAdd button:disabled { opacity: .45; cursor: default; }
-.taskList { gap: 3px; padding-bottom: 16px; }
-.taskRow { border-radius: 6px; min-height: 56px; background: rgba(27,31,34,.74); animation-duration: .18s; }
-.taskRow:hover { transform: none; }
-.taskCopy { gap: 3px; padding: 7px 0; }
-.taskTitle { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; }
-.taskMeta:empty { display: none; }
-.taskFilter { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 8px 8px; color: var(--muted); }
-.taskFilter input { min-width: 0; flex: 1; border: 0; background: transparent; color: #e9e7e0; padding: 7px 4px; }
-.taskFilter span { font-size: 12px; white-space: nowrap; }
+.quickAdd {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #1b1f22;
+}
+.quickAdd button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.taskList {
+  gap: 3px;
+  padding-bottom: 16px;
+}
+.taskRow {
+  border-radius: 6px;
+  min-height: 56px;
+  background: rgba(27, 31, 34, 0.74);
+  animation-duration: 0.18s;
+}
+.taskRow:hover {
+  transform: none;
+}
+.taskCopy {
+  gap: 3px;
+  padding: 7px 0;
+}
+.taskTitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.45;
+}
+.taskMeta:empty {
+  display: none;
+}
+.taskFilter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 8px 8px;
+  color: var(--muted);
+}
+.taskFilter input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: #e9e7e0;
+  padding: 7px 4px;
+}
+.taskFilter span {
+  font-size: 12px;
+  white-space: nowrap;
+}
 @media (hover: hover) {
-  .taskMenuButton { opacity: 0; }
-  .taskRow:hover .taskMenuButton, .taskRow:focus-within .taskMenuButton { opacity: 1; }
+  .taskMenuButton {
+    opacity: 0;
+  }
+  .taskRow:hover .taskMenuButton,
+  .taskRow:focus-within .taskMenuButton {
+    opacity: 1;
+  }
 }
 
 /* Navigation keeps its place while the content changes. */
-.topbar h1:focus { outline: none; }
-.closeNavigation.MuiIconButton-root { display: none; }
-.customLists { align-content: start; overflow-y: auto; min-height: 48px; overscroll-behavior: contain; }
-.sidebarExtras { flex-shrink: 0; padding-top: 16px; }
-.listNav > button span:nth-child(2) { white-space: nowrap; }
-.navItem.active { box-shadow: inset 3px 0 var(--accent); }
-.navItem:active { transform: scale(.98); }
-.taskScroller { animation: viewIn .22s ease-out; scrollbar-gutter: stable; }
-@keyframes viewIn { from { opacity: .3; transform: translateY(5px); } }
+.topbar h1:focus {
+  outline: none;
+}
+.closeNavigation.MuiIconButton-root {
+  display: none;
+}
+.customLists {
+  align-content: start;
+  overflow-y: auto;
+  min-height: 48px;
+  overscroll-behavior: contain;
+}
+.sidebarExtras {
+  flex-shrink: 0;
+  padding-top: 16px;
+}
+.listNav > button span:nth-child(2) {
+  white-space: nowrap;
+}
+.navItem.active {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.navItem:active {
+  transform: scale(0.98);
+}
+.taskScroller {
+  animation: viewIn 0.22s ease-out;
+  scrollbar-gutter: stable;
+}
+@keyframes viewIn {
+  from {
+    opacity: 0.3;
+    transform: translateY(5px);
+  }
+}
 @media (max-width: 800px) {
-  .menuButton.MuiIconButton-root { display: inline-flex !important; min-width: 44px; min-height: 44px; }
-  .closeNavigation.MuiIconButton-root { display: inline-flex; }
-  .sidebar { width: min(90vw, 340px); visibility: hidden; transition: transform .28s cubic-bezier(.16,1,.3,1), visibility .28s; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  .sidebar.open { visibility: visible; box-shadow: 12px 0 45px rgba(0,0,0,.35); }
-  .navItem, .listNav { min-height: 48px; }
-  .listAction.MuiIconButton-root { min-width: 36px; min-height: 44px; }
-  .taskScroller { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
-  .detailHeader { min-height: 56px; gap: 8px; }
-  .detailHeader > button { min-width: 44px; min-height: 44px; }
-  .detailHeader > button:last-child { display: none; }
-  .stepRow > .MuiIconButton-root { min-width: 36px; min-height: 44px; }
+  .menuButton.MuiIconButton-root {
+    display: inline-flex !important;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .closeNavigation.MuiIconButton-root {
+    display: inline-flex;
+  }
+  .sidebar {
+    width: min(90vw, 340px);
+    visibility: hidden;
+    transition:
+      transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0.28s;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .sidebar.open {
+    visibility: visible;
+    box-shadow: 12px 0 45px rgba(0, 0, 0, 0.35);
+  }
+  .navItem,
+  .listNav {
+    min-height: 48px;
+  }
+  .listAction.MuiIconButton-root {
+    min-width: 36px;
+    min-height: 44px;
+  }
+  .taskScroller {
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .detailHeader {
+    min-height: 56px;
+    gap: 8px;
+  }
+  .detailHeader > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .detailHeader > button:last-child {
+    display: none;
+  }
+  .stepRow > .MuiIconButton-root {
+    min-width: 36px;
+    min-height: 44px;
+  }
 }

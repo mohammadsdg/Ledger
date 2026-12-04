@@ -1,7 +1,10 @@
 export function sortSteps(steps = []) {
-  return [...steps].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)
-    || Date.parse(a.createdAt) - Date.parse(b.createdAt)
-    || a.id.localeCompare(b.id));
+  return [...steps].sort(
+    (a, b) =>
+      (a.position ?? 0) - (b.position ?? 0) ||
+      Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 export function moveStep(steps, id, direction, updatedAt) {
