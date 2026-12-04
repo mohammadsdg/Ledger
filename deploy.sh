@@ -10,6 +10,25 @@ say() { printf '\nLedger · %s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 require_command() { command -v "$1" >/dev/null 2>&1 || fail "Required command not found: $1"; }
 
+as_root() {
+  if [[ $EUID -eq 0 ]]; then "$@"; else require_command sudo; sudo "$@"; fi
+}
+
+prepare_checkout() {
+  if ! command -v git >/dev/null 2>&1; then
+    command -v apt-get >/dev/null 2>&1 || fail "Install git, then run this command again."
+    say "Installing download tools"
+    as_root apt-get update
+    as_root apt-get install -y ca-certificates curl git
+  fi
+  if [[ ! -d "$INSTALL_DIR/.git" ]]; then
+    mkdir -p "$(dirname "$INSTALL_DIR")"
+    git clone "$REPO_URL" "$INSTALL_DIR" || fail "Could not clone Ledger into $INSTALL_DIR"
+  else
+    git -C "$INSTALL_DIR" pull --ff-only
+  fi
+}
+
 # Supports: curl -fsSL https://raw.githubusercontent.com/mohammadsdg/Ledger/main/deploy.sh | sudo bash
 if [[ ! -f "${BASH_SOURCE[0]}" || ! -f "$(dirname -- "${BASH_SOURCE[0]}")/schema.sql" ]]; then
   BOOTSTRAP=1
@@ -25,24 +44,14 @@ if [[ "$BOOTSTRAP" == "1" ]]; then
   fi
   INSTALL_DIR="${LEDGER_INSTALL_DIR:-/opt/ledger}"
   if [[ $EUID -ne 0 ]]; then INSTALL_DIR="${LEDGER_INSTALL_DIR:-$USER_HOME/ledger}"; fi
-  require_command git
-  if [[ ! -d "$INSTALL_DIR/.git" ]]; then
-    mkdir -p "$(dirname "$INSTALL_DIR")"
-    git clone "$REPO_URL" "$INSTALL_DIR" || fail "Could not clone Ledger into $INSTALL_DIR"
-  else
-    git -C "$INSTALL_DIR" pull --ff-only
-  fi
+  prepare_checkout
   [[ -r /dev/tty ]] || fail "Run the one-line installer from an interactive SSH terminal so it can show the setup menu."
-  exec bash "$INSTALL_DIR/deploy.sh" menu </dev/tty
+  exec bash "$INSTALL_DIR/deploy.sh" "${1:-menu}" </dev/tty
 fi
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_DIR="$ROOT_DIR/server"
 ENV_FILE="$SERVER_DIR/.env"
-
-as_root() {
-  if [[ $EUID -eq 0 ]]; then "$@"; else require_command sudo; sudo "$@"; fi
-}
 
 load_env() {
   [[ -f "$ENV_FILE" ]] || fail "Missing $ENV_FILE. Run Install Ledger from the menu first."
@@ -103,9 +112,15 @@ install_prerequisites() {
   [[ "${ID:-}" == "ubuntu" || "${ID:-}" == "debian" ]] || fail "Automatic installation supports Ubuntu and Debian. Install Node.js 20+, MySQL/MariaDB, git, and curl, then rerun this menu."
   say "Installing system packages"
   as_root apt-get update
-  as_root apt-get install -y ca-certificates curl git gnupg openssl mysql-server
-  say "Installing Node.js 20"
-  curl -fsSL https://deb.nodesource.com/setup_20.x | as_root bash -
+  local database_package="mysql-server" database_service="mysql"
+  if [[ "$ID" == "debian" ]]; then
+    database_package="default-mysql-server"
+    database_service="mariadb"
+  fi
+  as_root apt-get install -y ca-certificates curl git gnupg openssl "$database_package"
+  as_root systemctl enable --now "$database_service"
+  say "Installing Node.js 22"
+  curl -fsSL https://deb.nodesource.com/setup_22.x | as_root bash -
   as_root apt-get install -y nodejs
 }
 
@@ -121,8 +136,9 @@ configure_environment() {
   [[ -n "$app_password" ]] || fail "Ledger sign-in password cannot be empty."
   [[ ${#app_password} -ge 12 ]] || fail "Use at least 12 characters for the Ledger sign-in password."
   [[ "$app_password" =~ ^[A-Za-z0-9._@%+=!-]+$ ]] || fail "Use only letters, numbers, and the listed punctuation so the password is saved safely."
-  local session_secret
+  local session_secret previous_umask
   session_secret="$(openssl rand -hex 32)"
+  previous_umask="$(umask)"
   umask 077
   cat > "$ENV_FILE" <<ENV
 NODE_ENV=production
@@ -137,6 +153,7 @@ DB_NAME=$(printf '%q' "$db_name")
 DB_POOL_SIZE=10
 VAPID_SUBJECT=mailto:admin@example.com
 ENV
+  umask "$previous_umask"
   if [[ $EUID -eq 0 && -n "${SUDO_USER:-}" ]]; then chown "$SUDO_USER" "$ENV_FILE"; fi
   unset db_password app_password
   say "Creating the database and application user"
@@ -172,7 +189,9 @@ apply_schema() {
 
 build_app() {
   require_command npm
-  (cd "$SERVER_DIR" && npm ci && npm run build)
+  say "Installing dependencies and building Ledger"
+  # Vite and its React plugin are needed even when NODE_ENV=production.
+  (cd "$SERVER_DIR" && npm ci --include=dev && npm run build)
 }
 
 install_ledger() {
@@ -182,18 +201,33 @@ install_ledger() {
   build_app
   write_service
   health_check
-  say "Install complete. Open http://SERVER-IP:4000 and sign in with your Ledger password. Configure HTTPS before enabling push notifications."
+  say "Ledger is running on port ${PORT:-4000}. Point your HTTPS reverse proxy here, then open your domain and sign in."
+}
+
+pm2_process_name() {
+  command -v pm2 >/dev/null 2>&1 || return 1
+  local name
+  for name in "$SERVICE_NAME" Ledger; do
+    if pm2 describe "$name" >/dev/null 2>&1; then printf '%s\n' "$name"; return 0; fi
+  done
+  return 1
 }
 
 update_ledger() {
   load_env
-  if [[ -d "$ROOT_DIR/.git" ]]; then git -C "$ROOT_DIR" pull --ff-only; fi
+  if [[ -d "$ROOT_DIR/.git" && "${LEDGER_UPDATE_RELOADED:-0}" != "1" ]]; then
+    git -C "$ROOT_DIR" pull --ff-only
+    # Finish using the updated installer, rather than this shell's old functions.
+    LEDGER_UPDATE_RELOADED=1 bash "$ROOT_DIR/deploy.sh" update
+    return
+  fi
   apply_schema
   build_app
+  local pm2_name
   if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then
     as_root systemctl restart "$SERVICE_NAME"
-  elif command -v pm2 >/dev/null 2>&1 && pm2 describe "$SERVICE_NAME" >/dev/null 2>&1; then
-    pm2 reload "$ROOT_DIR/server/ecosystem.config.cjs" --update-env
+  elif pm2_name="$(pm2_process_name)"; then
+    pm2 restart "$pm2_name" --update-env
   else
     write_service
   fi
@@ -202,21 +236,31 @@ update_ledger() {
 }
 
 service_action() {
-  local action="$1"
+  local action="$1" pm2_name
   if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then
     as_root systemctl "$action" "$SERVICE_NAME"
-  elif command -v pm2 >/dev/null 2>&1; then
-    case "$action" in restart) pm2 restart "$SERVICE_NAME";; stop) pm2 stop "$SERVICE_NAME";; start) pm2 start "$SERVICE_NAME";; esac
+  elif pm2_name="$(pm2_process_name)"; then
+    case "$action" in restart) pm2 restart "$pm2_name" --update-env;; stop) pm2 stop "$pm2_name";; start) pm2 start "$pm2_name";; esac
   else fail "Ledger service is not installed."; fi
 }
 
 show_status() {
-  if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then as_root systemctl status "$SERVICE_NAME" --no-pager; else require_command pm2; pm2 status "$SERVICE_NAME"; fi
+  local pm2_name
+  if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then
+    as_root systemctl status "$SERVICE_NAME" --no-pager
+  elif pm2_name="$(pm2_process_name)"; then
+    pm2 status "$pm2_name"
+  else fail "Ledger service is not installed."; fi
   health_check
 }
 
 show_logs() {
-  if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then as_root journalctl -u "$SERVICE_NAME" -n 100 --no-pager; else require_command pm2; pm2 logs "$SERVICE_NAME" --lines 100; fi
+  local pm2_name
+  if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then
+    as_root journalctl -u "$SERVICE_NAME" -n 100 --no-pager
+  elif pm2_name="$(pm2_process_name)"; then
+    pm2 logs "$pm2_name" --lines 100
+  else fail "Ledger service is not installed."; fi
 }
 
 backup_database() {

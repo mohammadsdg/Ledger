@@ -2,9 +2,9 @@ name: Web checks
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'schema.sql', '.github/workflows/web-checks.yml']
+    paths: ['server/**', 'deploy.sh', 'schema.sql', '.github/workflows/web-checks.yml']
   pull_request:
-    paths: ['server/**', 'schema.sql', '.github/workflows/web-checks.yml']
+    paths: ['server/**', 'deploy.sh', 'schema.sql', '.github/workflows/web-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read

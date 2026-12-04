@@ -10,7 +10,6 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite --host 127.0.0.1",
-    "prestart": "npm run build",
     "start": "node server.js",
     "test": "node --test",
     "check": "node --check server.js && node --check db.js && node --test && vite build",
