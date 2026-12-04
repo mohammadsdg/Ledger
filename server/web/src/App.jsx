@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import { DateCalendar, TimeClock } from "@mui/x-date-pickers";
 import { isTaskInView, sortTasks } from "./taskViews.mjs";
+import { readNavigation } from "./navigation.mjs";
 import { emptyState, normalizeState, readCachedState, readOutbox, removeCachedState, removeOutbox, writeCachedState, writeOutbox } from "./offlineState.mjs";
 import { formatJalali, formatReminderTime, moment, setReminderPeriod, toStorageDate } from "./dates.mjs";
 
@@ -285,7 +286,7 @@ function DetailPane({ task, notificationsReady, onEnableNotifications, onClose, 
     return true;
   }
   return <aside className="detailPane" aria-label="Task details">
-    <header className="detailHeader"><IconButton onClick={onClose}><ChevronLeft /></IconButton><span>Task details</span><IconButton onClick={onClose}><Close /></IconButton></header>
+    <header className="detailHeader"><IconButton aria-label="Back to list" onClick={onClose}><ChevronLeft /></IconButton><span>Task details</span><IconButton aria-label="Close task details" onClick={onClose}><Close /></IconButton></header>
     <section className="detailCard taskHeadline">
       <IconButton onClick={() => onPatch(task.id, { done: !task.done })}>{task.done ? <Check /> : <RadioButtonUnchecked />}</IconButton>
       <TextField variant="standard" fullWidth multiline value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => { const clean = title.trim(); if (clean && clean !== task.title) onPatch(task.id, { title: clean }); else setTitle(task.title); }} />
@@ -374,8 +375,6 @@ function App() {
       setSyncPending(changedWhileSyncing);
       setOnline(true);
       setAuthenticated(true);
-      const taskId = new URLSearchParams(location.search).get("task");
-      if (taskId && next.tasks.some((task) => task.id === taskId)) setSelectedId(taskId);
       if (changedWhileSyncing) queueMicrotask(() => load());
     } catch (error) {
       const disconnected = error instanceof TypeError || !navigator.onLine;
@@ -406,31 +405,43 @@ function App() {
     }
   }
   useEffect(() => {
+    const applyNavigation = (entry) => {
+      const next = readNavigation(entry);
+      setView(next.view);
+      setSelectedId(next.selectedId);
+      setMobileOpen(next.mobileOpen);
+      setNewListOpen(next.newListOpen);
+      setDeleteConfirm(next.deleteConfirm);
+    };
     if (!history.state?.ledger) {
       const taskId = new URLSearchParams(location.search).get("task");
       const taskUrl = `${location.pathname}${location.search}`;
-      const mobile = innerWidth <= 800;
-      history.replaceState({ ledger: true, view: "today", ...(mobile ? { layer: "sidebar" } : {}) }, "", location.pathname);
-      if (mobile && !taskId) history.pushState({ ledger: true, view: "today" }, "", location.pathname);
+      history.replaceState({ ledger: true, view: "today" }, "", location.pathname);
       if (taskId) history.pushState({ ledger: true, view: "today", layer: "task", taskId }, "", taskUrl);
     }
-    const onPopState = (event) => {
-      const entry = event.state;
-      if (!entry?.ledger) {
-        setView("today"); setSelectedId(null); setMobileOpen(false); setNewListOpen(false); setDeleteConfirm(null);
-        return;
-      }
-      const returningToMenu = innerWidth <= 800 && !entry.layer;
-      if (returningToMenu) history.replaceState({ ...entry, layer: "sidebar" }, "", location.pathname);
-      setView(entry.view || "today");
-      setSelectedId(["task", "reminder", "due-date", "delete-confirm"].includes(entry.layer) ? entry.taskId : null);
-      setMobileOpen(entry.layer === "sidebar" || returningToMenu);
-      setNewListOpen(entry.layer === "new-list");
-      setDeleteConfirm(entry.layer === "delete-confirm" ? entry.taskId : null);
-    };
+    applyNavigation(history.state);
+    const onPopState = (event) => applyNavigation(event.state);
     addEventListener("popstate", onPopState);
     return () => removeEventListener("popstate", onPopState);
   }, []);
+  useEffect(() => {
+    function onEscape(event) {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (selectedId) {
+        event.preventDefault();
+        document.activeElement?.blur();
+        closeSelectedTask();
+      } else if (mobileOpen || event.target.closest?.(".sidebar")) {
+        event.preventDefault();
+        history.replaceState({ ledger: true, view: "today" }, "", location.pathname);
+        setView("today");
+        setMobileOpen(false);
+        document.querySelector(".topbar h1")?.focus();
+      }
+    }
+    addEventListener("keydown", onEscape);
+    return () => removeEventListener("keydown", onEscape);
+  }, [selectedId, mobileOpen, view]);
   useEffect(() => { fetch(`${API}/auth/status`).then((r) => { if (!r.ok) throw new Error(`Request failed (${r.status})`); return r.json(); }).then((x) => { if (x.authenticated) { localStorage.setItem(AUTH_CACHE_KEY, "1"); load(); } else setAuthenticated(false); }).catch(() => {
     if (localStorage.getItem(AUTH_CACHE_KEY) === "1" && (pendingAtStartup.current || cachedAtStartup.current)) { setAuthenticated(true); setOnline(false); }
     else setAuthenticated(false);
@@ -548,15 +559,29 @@ function App() {
   function navigateView(nextView) {
     const entry = { ledger: true, view: nextView };
     if (history.state?.layer === "sidebar") history.replaceState(entry, "", location.pathname);
-    else history.pushState(entry, "", location.pathname);
+    else if (nextView !== view) history.pushState(entry, "", location.pathname);
     setView(nextView); setMobileOpen(false); setSelectedId(null);
+    requestAnimationFrame(() => document.querySelector(".topbar h1")?.focus());
   }
-  function openTask(id) { history.pushState({ ledger: true, view, layer: "task", taskId: id }, "", `?task=${encodeURIComponent(id)}`); setSelectedId(id); }
-  function closeSelectedTask() { if (innerWidth <= 800) { setSelectedId(null); history.replaceState({ ledger: true, view, layer: "sidebar" }, "", location.pathname); setMobileOpen(true); } else if (history.state?.layer === "task") history.back(); else setSelectedId(null); }
+  function openTask(id) {
+    const entry = { ledger: true, view, layer: "task", taskId: id };
+    if (history.state?.layer === "task") history.replaceState(entry, "", `?task=${encodeURIComponent(id)}`);
+    else history.pushState(entry, "", `?task=${encodeURIComponent(id)}`);
+    setSelectedId(id);
+  }
+  function closeSelectedTask() {
+    setSelectedId(null);
+    setDeleteConfirm(null);
+    if (history.state?.layer === "delete-confirm") history.go(-2);
+    else if (history.state?.layer === "task") history.back();
+    else history.replaceState({ ledger: true, view }, "", location.pathname);
+    requestAnimationFrame(() => document.querySelector(".topbar h1")?.focus());
+  }
   function openMobileNav() { if (!mobileOpen) history.pushState({ ledger: true, view, layer: "sidebar" }, "", location.pathname); setMobileOpen(true); }
   function closeMobileNav() { if (history.state?.layer === "sidebar") history.back(); else setMobileOpen(false); }
   function startMobileSwipe(event) {
     if (innerWidth > 800 || mobileOpen || selectedTask || event.pointerType === "mouse") return;
+    if (event.clientX > 28 || event.target.closest("button, input, textarea, select")) return;
     swipeStart.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
   }
   function finishMobileSwipe(event) {
@@ -574,7 +599,6 @@ function App() {
     setNewListOpen(true);
   }
   function closeNewList() { if (history.state?.layer === "new-list") history.back(); else setNewListOpen(false); }
-  function openLayer(layer, setter) { history.pushState({ ledger: true, view, layer }, "", location.pathname); setter(true); }
   function closeLayer(layer, setter) { if (history.state?.layer === layer) history.back(); else setter(false); }
   function startSidebarResize(event) {
     if (innerWidth <= 800) return;
@@ -605,7 +629,7 @@ function App() {
     <Sidebar view={view} onSelectView={navigateView} lists={state.lists} counts={counts} onNewList={() => openNewList()} onRenameList={openNewList} onDeleteList={deleteList} mobileOpen={mobileOpen} closeMobile={closeMobileNav} onLogout={logout} onResizeStart={startSidebarResize} notificationsReady={notificationsReady} onEnableNotifications={requestNotifications} />
     <button className="mobileNavTrigger" onClick={openMobileNav} aria-label="Open lists"><Menu/><span>Lists</span></button>
     <main className="taskArea" data-view={view} onPointerDown={startMobileSwipe} onPointerUp={finishMobileSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-      <header className="topbar"><IconButton className="menuButton" onClick={openMobileNav}><Menu /></IconButton><div><h1>{title}</h1><span className="dateLine"><span>{formatJalali(view === "calendar" ? calendarDate : moment())}</span><span className={`syncBadge ${!online ? "offline" : syncPending ? "syncing" : "idle"}`} role="status" aria-label={!online ? "Offline; changes will sync when connected" : syncPending ? "Syncing changes" : "All changes synced"} title={!online ? "Offline — saved on this device" : syncPending ? "Syncing" : "Synced"}><i /></span></span></div><div className="backgroundActions"><input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadBackground}/><Tooltip title="Upload background for this list"><IconButton aria-label="Upload background for this list" onClick={() => uploadInput.current?.click()}><ImageOutlined /></IconButton></Tooltip>{backgroundUrl && <IconButton aria-label="Remove list background" onClick={clearBackground}><Close /></IconButton>}</div></header>
+      <header className="topbar"><IconButton className="menuButton" onClick={openMobileNav}><Menu /></IconButton><div><h1 tabIndex={-1}>{title}</h1><span className="dateLine"><span>{formatJalali(view === "calendar" ? calendarDate : moment())}</span><span className={`syncBadge ${!online ? "offline" : syncPending ? "syncing" : "idle"}`} role="status" aria-label={!online ? "Offline; changes will sync when connected" : syncPending ? "Syncing changes" : "All changes synced"} title={!online ? "Offline — saved on this device" : syncPending ? "Syncing" : "Synced"}><i /></span></span></div><div className="backgroundActions"><input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadBackground}/><Tooltip title="Upload background for this list"><IconButton aria-label="Upload background for this list" onClick={() => uploadInput.current?.click()}><ImageOutlined /></IconButton></Tooltip>{backgroundUrl && <IconButton aria-label="Remove list background" onClick={clearBackground}><Close /></IconButton>}</div></header>
       <div className={`taskScroller ${view === "calendar" ? "calendarView" : ""}`}>
         {view === "calendar" && <CalendarPanel value={calendarDate} onChange={setCalendarDate} tasks={state.tasks} />}
         <form className="quickAdd" onSubmit={addTask}><Add /><input ref={addTaskInput} aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit" disabled={!addTitle.trim()}>Add</button></form>
@@ -624,7 +648,7 @@ function App() {
       </div>
     </main>
     <DetailPane task={selectedTask} notificationsReady={notificationsReady} onEnableNotifications={async () => { try { return await enableNotifications(); } catch (error) { fail(error); return false; } }} onClose={closeSelectedTask} onPatch={patchTask} onDelete={(id) => { history.pushState({ ledger: true, view, layer: "delete-confirm", taskId: id }, "", location.pathname); setDeleteConfirm(id); }} onAddStep={addStep} onPatchStep={patchStep} onDeleteStep={deleteStep} />
-    <Dialog open={!!deleteConfirm} onClose={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))} fullWidth maxWidth="xs" className="confirmDialog"><DialogTitle>Delete this task?</DialogTitle><DialogContent><p>Delete this task from your lists?</p></DialogContent><DialogActions><Button onClick={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))}>Cancel</Button><Button color="error" variant="contained" onClick={() => { const id = deleteConfirm; closeLayer("delete-confirm", () => setDeleteConfirm(null)); deleteTask(id); }}>Delete task</Button></DialogActions></Dialog>
+    <Dialog open={!!deleteConfirm} onClose={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))} fullWidth maxWidth="xs" className="confirmDialog"><DialogTitle>Delete this task?</DialogTitle><DialogContent><p>Delete this task from your lists?</p></DialogContent><DialogActions><Button onClick={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))}>Cancel</Button><Button color="error" variant="contained" onClick={() => { deleteTask(deleteConfirm); }}>Delete task</Button></DialogActions></Dialog>
     <Dialog open={newListOpen} onClose={closeNewList} fullWidth maxWidth="xs"><DialogTitle>{editingList ? "Rename list" : "New list"}</DialogTitle><DialogContent><TextField autoFocus fullWidth margin="dense" label="List name" value={newListName} onChange={(e) => setNewListName(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); createList(); } }} /></DialogContent><DialogActions><Button onClick={closeNewList}>Cancel</Button><Button variant="contained" disabled={!newListName.trim()} onClick={createList}>{editingList ? "Save" : "Create"}</Button></DialogActions></Dialog>
     <Snackbar open={!!error} autoHideDuration={5000} onClose={() => setError("")}><Alert severity="error" onClose={() => setError("")}>{error}</Alert></Snackbar>
   </div>;
