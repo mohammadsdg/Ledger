@@ -230,3 +230,20 @@ nav { display: grid; gap: 3px; }
 
 .menuLabel { padding: 8px 16px; color: var(--muted); font-size: 12px; }
 .taskMenuButton { color: var(--muted) !important; }
+
+/* Quiet rows and a fixed capture field keep long lists easy to scan. */
+.quickAdd { position: sticky; top: 0; z-index: 3; background: #1b1f22; }
+.quickAdd button:disabled { opacity: .45; cursor: default; }
+.taskList { gap: 3px; padding-bottom: 16px; }
+.taskRow { border-radius: 6px; min-height: 56px; background: rgba(27,31,34,.74); animation-duration: .18s; }
+.taskRow:hover { transform: none; }
+.taskCopy { gap: 3px; padding: 7px 0; }
+.taskTitle { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; }
+.taskMeta:empty { display: none; }
+.taskFilter { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 8px 8px; color: var(--muted); }
+.taskFilter input { min-width: 0; flex: 1; border: 0; background: transparent; color: #e9e7e0; padding: 7px 4px; }
+.taskFilter span { font-size: 12px; white-space: nowrap; }
+@media (hover: hover) {
+  .taskMenuButton { opacity: 0; }
+  .taskRow:hover .taskMenuButton, .taskRow:focus-within .taskMenuButton { opacity: 1; }
+}

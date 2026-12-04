@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import {
   Add, CalendarMonth, Check, ChevronLeft, ChevronRight, Close, DeleteOutline, EventRepeat,
   Logout, Menu, NotificationsNone, RadioButtonUnchecked, Star, StarBorder,
-  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined, MoreHoriz, ArrowUpward, ArrowDownward,
+  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined, MoreHoriz, ArrowUpward, ArrowDownward, Search,
 } from "@mui/icons-material";
 import {
   Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
@@ -256,9 +256,11 @@ function DueDateControl({ taskId, value, onSave }) {
 
 function StepRow({ step, onPatch, onDelete, children }) {
   const [title, setTitle] = useState(step.title);
+  const cancelling = useRef(false);
   useEffect(() => setTitle(step.title), [step.title]);
 
   function save() {
+    if (cancelling.current) { cancelling.current = false; return; }
     const clean = title.trim();
     if (clean && clean !== step.title) onPatch(step.id, { title: clean });
     else setTitle(step.title);
@@ -268,7 +270,7 @@ function StepRow({ step, onPatch, onDelete, children }) {
     <Checkbox size="small" checked={step.done} inputProps={{ "aria-label": `Complete ${step.title}` }} onChange={() => onPatch(step.id, { done: !step.done })} />
     <input className={`stepTitle ${step.done ? "done" : ""}`} aria-label="Step title" value={title} maxLength={500} onChange={(event) => setTitle(event.target.value)} onBlur={save} onKeyDown={(event) => {
       if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.blur(); }
-      if (event.key === "Escape") { event.stopPropagation(); setTitle(step.title); event.currentTarget.blur(); }
+      if (event.key === "Escape") { event.stopPropagation(); cancelling.current = true; setTitle(step.title); event.currentTarget.blur(); }
     }} />
     {children}
     <IconButton size="small" aria-label={`Delete ${step.title}`} onClick={() => onDelete(step.id)}><Close fontSize="small" /></IconButton>
@@ -339,6 +341,7 @@ function App() {
   const [calendarDate, setCalendarDate] = useState(() => moment());
   const [notificationsReady, setNotificationsReady] = useState(false);
   const [completedOpen, setCompletedOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [syncPending, setSyncPending] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const swipeStart = useRef(null);
@@ -467,14 +470,15 @@ function App() {
   }, [authenticated]);
   useEffect(() => { const timer = setInterval(() => setCurrentDay(todayKey()), 60_000); return () => clearInterval(timer); }, []);
   useEffect(() => { if (authenticated && "Notification" in window && Notification.permission === "granted") enableNotifications().then(() => setNotificationsReady(true)).catch(() => setNotificationsReady(false)); }, [authenticated]);
-  useEffect(() => setCompletedOpen(false), [view]);
+  useEffect(() => { setCompletedOpen(false); setSearch(""); }, [view]);
 
   const selectedTask = state.tasks.find((task) => task.id === selectedId);
   const contextTask = state.tasks.find((task) => task.id === contextMenu?.taskId);
   const selectedDateKey = toStorageDate(calendarDate);
   const visibleTasks = useMemo(() => view === "calendar" ? state.tasks.filter((task) => task.dueDate === selectedDateKey || task.myDay === selectedDateKey || (task.reminderAt && toStorageDate(moment(task.reminderAt)) === selectedDateKey)) : state.tasks.filter((task) => isTaskInView(task, view, currentDay)), [state.tasks, view, currentDay, selectedDateKey]);
-  const activeTasks = useMemo(() => sortTasks(visibleTasks.filter((task) => !task.done)), [visibleTasks]);
-  const completedTasks = useMemo(() => sortTasks(visibleTasks.filter((task) => task.done)), [visibleTasks]);
+  const matchingTasks = useMemo(() => visibleTasks.filter((task) => task.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())), [visibleTasks, search]);
+  const activeTasks = useMemo(() => sortTasks(matchingTasks.filter((task) => !task.done)), [matchingTasks]);
+  const completedTasks = useMemo(() => sortTasks(matchingTasks.filter((task) => task.done)), [matchingTasks]);
   const counts = useMemo(() => Object.fromEntries([...views.map((x) => x.id), ...state.lists.map((x) => x.id)].map((id) => [id, state.tasks.filter((task) => !task.done && (id === "calendar" ? task.dueDate === selectedDateKey || task.myDay === selectedDateKey : isTaskInView(task, id, currentDay))).length])), [state, currentDay, selectedDateKey]);
   const title = views.find((x) => x.id === view)?.label || state.lists.find((x) => x.id === view)?.name || "Tasks";
 
@@ -663,6 +667,14 @@ function App() {
     addEventListener("pointercancel", stop);
   }
 
+  function renderTask(task) {
+    return <TaskRow key={task.id} task={task} currentDay={currentDay}
+      listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null}
+      onOpen={openTask} onContextMenu={openTaskMenu}
+      onToggleDone={(task) => patchTask(task.id, { done: !task.done })}
+      onToggleImportant={(task) => patchTask(task.id, { important: !task.important })} />;
+  }
+
   if (authenticated === null) return <div className="centerLoader"><CircularProgress /></div>;
   if (!authenticated) return <Login onLogin={load} />;
   return <div className={`appShell ${selectedTask ? "detailsOpen" : ""}`} style={{ "--sidebar-width": `${sidebarWidth}px`, "--accent": "#5fb494", "--page-bg": "#14171a", "--wallpaper": backgroundUrl ? `url("${backgroundUrl}")` : "none" }}>
@@ -674,14 +686,15 @@ function App() {
         {view === "calendar" && <CalendarPanel value={calendarDate} onChange={setCalendarDate} tasks={state.tasks} />}
         <form className="quickAdd" onSubmit={addTask}><Add /><input ref={addTaskInput} aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit" disabled={!addTitle.trim()}>Add</button></form>
         <section className="taskList">
-          {activeTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onContextMenu={openTaskMenu} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
-          {!visibleTasks.length && <div className="empty"><TaskAlt /><h2>Nothing here</h2></div>}
+          {visibleTasks.length > 0 && <div className="taskFilter"><Search fontSize="small" /><input type="search" aria-label="Find a task in this list" placeholder="Find a task" value={search} onChange={(event) => setSearch(event.target.value)} /><span>{activeTasks.length} tasks</span></div>}
+          {activeTasks.map(renderTask)}
+          {!matchingTasks.length && <div className="empty"><TaskAlt /><h2>{search ? "No matching tasks" : "Nothing here"}</h2></div>}
           {!!completedTasks.length && <section className={`completedSection ${completedOpen ? "open" : ""}`}>
             <button className="completedToggle" type="button" aria-expanded={completedOpen} aria-controls="completed-tasks" onClick={() => setCompletedOpen((open) => !open)}>
               <ChevronRight /><strong>Completed</strong><span>{completedTasks.length}</span>
             </button>
             {completedOpen && <div className="completedTasks" id="completed-tasks">
-              {completedTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onContextMenu={openTaskMenu} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
+              {completedTasks.map(renderTask)}
             </div>}
           </section>}
         </section>
