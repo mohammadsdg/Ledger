@@ -247,3 +247,27 @@ nav { display: grid; gap: 3px; }
   .taskMenuButton { opacity: 0; }
   .taskRow:hover .taskMenuButton, .taskRow:focus-within .taskMenuButton { opacity: 1; }
 }
+
+/* Navigation keeps its place while the content changes. */
+.topbar h1:focus { outline: none; }
+.closeNavigation.MuiIconButton-root { display: none; }
+.customLists { align-content: start; overflow-y: auto; min-height: 48px; overscroll-behavior: contain; }
+.sidebarExtras { flex-shrink: 0; padding-top: 16px; }
+.listNav > button span:nth-child(2) { white-space: nowrap; }
+.navItem.active { box-shadow: inset 3px 0 var(--accent); }
+.navItem:active { transform: scale(.98); }
+.taskScroller { animation: viewIn .22s ease-out; scrollbar-gutter: stable; }
+@keyframes viewIn { from { opacity: .3; transform: translateY(5px); } }
+@media (max-width: 800px) {
+  .menuButton.MuiIconButton-root { display: inline-flex !important; min-width: 44px; min-height: 44px; }
+  .closeNavigation.MuiIconButton-root { display: inline-flex; }
+  .sidebar { width: min(90vw, 340px); visibility: hidden; transition: transform .28s cubic-bezier(.16,1,.3,1), visibility .28s; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .sidebar.open { visibility: visible; box-shadow: 12px 0 45px rgba(0,0,0,.35); }
+  .navItem, .listNav { min-height: 48px; }
+  .listAction.MuiIconButton-root { min-width: 36px; min-height: 44px; }
+  .taskScroller { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .detailHeader { min-height: 56px; gap: 8px; }
+  .detailHeader > button { min-width: 44px; min-height: 44px; }
+  .detailHeader > button:last-child { display: none; }
+  .stepRow > .MuiIconButton-root { min-width: 36px; min-height: 44px; }
+}

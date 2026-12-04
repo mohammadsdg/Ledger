@@ -71,19 +71,34 @@ const views = [
 ];
 
 function Sidebar({ view, onSelectView, lists, counts, onNewList, onRenameList, onDeleteList, mobileOpen, closeMobile, onLogout, onResizeStart, notificationsReady, onEnableNotifications }) {
+  const sidebar = useRef(null);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previous = document.activeElement;
+    sidebar.current?.querySelector(".closeNavigation")?.focus();
+    return () => { if (previous?.isConnected) previous.focus(); };
+  }, [mobileOpen]);
+
+  function keepFocusInMenu(event) {
+    if (!mobileOpen || event.key !== "Tab") return;
+    const buttons = [...sidebar.current.querySelectorAll("button:not(:disabled)")].filter((button) => button.getClientRects().length);
+    const first = buttons[0], last = buttons.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  }
   return <>
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={closeMobile} />}
-    <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
-      <div className="brand"><div className="logoMark small">§</div><span>Ledger</span><IconButton size="small" onClick={onLogout} title="Log out"><Logout fontSize="small" /></IconButton></div>
-      <nav>
-        {views.map(({ id, label, icon: Icon }) => <button key={id} className={`navItem ${view === id ? "active" : ""}`} onClick={() => onSelectView(id)}>
+    <aside ref={sidebar} className={`sidebar ${mobileOpen ? "open" : ""}`} aria-label="Navigation" onKeyDown={keepFocusInMenu}>
+      <div className="brand"><div className="logoMark small">§</div><span>Ledger</span><IconButton size="small" onClick={onLogout} aria-label="Log out"><Logout fontSize="small" /></IconButton><IconButton className="closeNavigation" aria-label="Back to tasks" onClick={closeMobile}><Close /></IconButton></div>
+      <nav aria-label="Task views">
+        {views.map(({ id, label, icon: Icon }) => <button key={id} className={`navItem ${view === id ? "active" : ""}`} aria-current={view === id ? "page" : undefined} onClick={() => onSelectView(id)}>
           <Icon fontSize="small" /><span>{label}</span>{counts[id] > 0 && <b>{counts[id]}</b>}
         </button>)}
       </nav>
       <div className="listHeading"><span>Lists</span><IconButton size="small" aria-label="New list" onClick={onNewList}><Add fontSize="small" /></IconButton></div>
-      <nav className="customLists">
+      <nav className="customLists" aria-label="Your lists">
         {lists.filter((list) => !SYSTEM_IDS.has(list.id)).map((list) => <div className={`navItem listNav ${view === list.id ? "active" : ""}`} key={list.id}>
-          <button onClick={() => onSelectView(list.id)}><span className="listDot" /><span>{list.name}</span><b>{counts[list.id] || ""}</b></button>
+          <button aria-current={view === list.id ? "page" : undefined} onClick={() => onSelectView(list.id)}><span className="listDot" /><span>{list.name}</span><b>{counts[list.id] || ""}</b></button>
           <IconButton className="listAction" size="small" aria-label={`Rename ${list.name}`} onClick={() => onRenameList(list)}><EditOutlined fontSize="small" /></IconButton>
           <IconButton className="listAction" size="small" aria-label={`Delete ${list.name}`} onClick={() => onDeleteList(list)}><DeleteOutline fontSize="small" /></IconButton>
         </div>)}
@@ -443,7 +458,7 @@ function App() {
         event.preventDefault();
         document.activeElement?.blur();
         closeSelectedTask();
-      } else if (mobileOpen || event.target.closest?.(".sidebar")) {
+      } else if (mobileOpen || view !== "today" || event.target.closest?.(".sidebar")) {
         event.preventDefault();
         history.replaceState({ ledger: true, view: "today" }, "", location.pathname);
         setView("today");
@@ -679,10 +694,9 @@ function App() {
   if (!authenticated) return <Login onLogin={load} />;
   return <div className={`appShell ${selectedTask ? "detailsOpen" : ""}`} style={{ "--sidebar-width": `${sidebarWidth}px`, "--accent": "#5fb494", "--page-bg": "#14171a", "--wallpaper": backgroundUrl ? `url("${backgroundUrl}")` : "none" }}>
     <Sidebar view={view} onSelectView={navigateView} lists={state.lists} counts={counts} onNewList={() => openNewList()} onRenameList={openNewList} onDeleteList={deleteList} mobileOpen={mobileOpen} closeMobile={closeMobileNav} onLogout={logout} onResizeStart={startSidebarResize} notificationsReady={notificationsReady} onEnableNotifications={requestNotifications} />
-    <button className="mobileNavTrigger" onClick={openMobileNav} aria-label="Open lists"><Menu/><span>Lists</span></button>
-    <main className="taskArea" data-view={view} onPointerDown={startMobileSwipe} onPointerUp={finishMobileSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-      <header className="topbar"><IconButton className="menuButton" onClick={openMobileNav}><Menu /></IconButton><div><h1 tabIndex={-1}>{title}</h1><span className="dateLine"><span>{formatJalali(view === "calendar" ? calendarDate : moment())}</span><span className={`syncBadge ${!online ? "offline" : syncPending ? "syncing" : "idle"}`} role="status" aria-label={!online ? "Offline; changes will sync when connected" : syncPending ? "Syncing changes" : "All changes synced"} title={!online ? "Offline — saved on this device" : syncPending ? "Syncing" : "Synced"}><i /></span></span></div><div className="backgroundActions"><input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadBackground}/><Tooltip title="Upload background for this list"><IconButton aria-label="Upload background for this list" onClick={() => uploadInput.current?.click()}><ImageOutlined /></IconButton></Tooltip>{backgroundUrl && <IconButton aria-label="Remove list background" onClick={clearBackground}><Close /></IconButton>}</div></header>
-      <div className={`taskScroller ${view === "calendar" ? "calendarView" : ""}`}>
+    <main className="taskArea" inert={mobileOpen} data-view={view} onPointerDown={startMobileSwipe} onPointerUp={finishMobileSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
+      <header className="topbar"><IconButton className="menuButton" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={openMobileNav}><Menu /></IconButton><div><h1 tabIndex={-1}>{title}</h1><span className="dateLine"><span>{formatJalali(view === "calendar" ? calendarDate : moment())}</span><span className={`syncBadge ${!online ? "offline" : syncPending ? "syncing" : "idle"}`} role="status" aria-label={!online ? "Offline; changes will sync when connected" : syncPending ? "Syncing changes" : "All changes synced"} title={!online ? "Offline — saved on this device" : syncPending ? "Syncing" : "Synced"}><i /></span></span></div><div className="backgroundActions"><input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadBackground}/><Tooltip title="Upload background for this list"><IconButton aria-label="Upload background for this list" onClick={() => uploadInput.current?.click()}><ImageOutlined /></IconButton></Tooltip>{backgroundUrl && <IconButton aria-label="Remove list background" onClick={clearBackground}><Close /></IconButton>}</div></header>
+      <div key={view} className={`taskScroller ${view === "calendar" ? "calendarView" : ""}`}>
         {view === "calendar" && <CalendarPanel value={calendarDate} onChange={setCalendarDate} tasks={state.tasks} />}
         <form className="quickAdd" onSubmit={addTask}><Add /><input ref={addTaskInput} aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit" disabled={!addTitle.trim()}>Add</button></form>
         <section className="taskList">
