@@ -21,7 +21,7 @@ function toMillis(value, fallback = Date.now()) {
 async function getState(conn = pool) {
   const [lists] = await conn.query("SELECT id,name,created_at createdAt,updated_at updatedAt FROM lists ORDER BY created_at,id");
   const [tasks] = await conn.query("SELECT id,list_id listId,title,done,my_day myDay,important,reminder_at reminderAt,due_date dueDate,repeat_rule repeatRule,note,created_at createdAt,updated_at updatedAt FROM tasks ORDER BY created_at,id");
-  const [steps] = await conn.query("SELECT id,task_id taskId,title,done,created_at createdAt,updated_at updatedAt FROM steps ORDER BY created_at,id");
+  const [steps] = await conn.query("SELECT id,task_id taskId,title,done,sort_order position,created_at createdAt,updated_at updatedAt FROM steps ORDER BY COALESCE(sort_order,0),created_at,id");
   const [deleted] = await conn.query("SELECT entity_type entityType,entity_id id,deleted_at deletedAt FROM deletions");
   return {
     lists: lists.map((x) => ({ ...x, createdAt: toISO(x.createdAt), updatedAt: toISO(x.updatedAt) })),
@@ -45,7 +45,7 @@ async function getState(conn = pool) {
 
 async function getDeletedTasks(conn = pool) {
   const [rows] = await conn.query("SELECT id,list_id listId,title,done,my_day myDay,important,reminder_at reminderAt,due_date dueDate,repeat_rule repeatRule,note,created_at createdAt,updated_at updatedAt,deleted_at deletedAt FROM task_archive WHERE deleted_at > ? ORDER BY deleted_at DESC", [Date.now() - 24 * 60 * 60 * 1000]);
-  const [steps] = await conn.query("SELECT s.id,s.task_id taskId,s.title,s.done,s.created_at createdAt,s.updated_at updatedAt FROM task_archive_steps s JOIN task_archive a ON a.id=s.task_id WHERE a.deleted_at > ? ORDER BY s.created_at,s.id", [Date.now() - 24 * 60 * 60 * 1000]);
+  const [steps] = await conn.query("SELECT s.id,s.task_id taskId,s.title,s.done,s.sort_order position,s.created_at createdAt,s.updated_at updatedAt FROM task_archive_steps s JOIN task_archive a ON a.id=s.task_id WHERE a.deleted_at > ? ORDER BY COALESCE(s.sort_order,0),s.created_at,s.id", [Date.now() - 24 * 60 * 60 * 1000]);
   return rows.map((row) => ({ id: row.id, deletedAt: toISO(row.deletedAt), task: { ...row, done: !!row.done, important: !!row.important, reminderAt: row.reminderAt == null ? null : toISO(row.reminderAt), createdAt: toISO(row.createdAt), updatedAt: toISO(row.updatedAt), steps: steps.filter((step) => step.taskId === row.id).map((step) => ({ ...step, done: !!step.done, createdAt: toISO(step.createdAt), updatedAt: toISO(step.updatedAt) })) } }));
 }
 

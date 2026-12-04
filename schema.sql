@@ -162,6 +162,22 @@ CREATE TABLE IF NOT EXISTS task_archive_steps (
   KEY task_archive_steps_task_id (task_id)
 ) ENGINE=InnoDB;
 
+-- Persist step ordering for existing installations as well as fresh databases.
+DROP PROCEDURE IF EXISTS ledger_step_order;
+DELIMITER //
+CREATE PROCEDURE ledger_step_order()
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='steps' AND COLUMN_NAME='sort_order') THEN
+    ALTER TABLE steps ADD COLUMN sort_order BIGINT NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='task_archive_steps' AND COLUMN_NAME='sort_order') THEN
+    ALTER TABLE task_archive_steps ADD COLUMN sort_order BIGINT NULL;
+  END IF;
+END//
+DELIMITER ;
+CALL ledger_step_order();
+DROP PROCEDURE ledger_step_order;
+
 ALTER TABLE deletions MODIFY COLUMN entity_type ENUM('list','task','step') NOT NULL;
 
 CREATE TABLE IF NOT EXISTS push_subscriptions (

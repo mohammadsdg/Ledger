@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import {
   Add, CalendarMonth, Check, ChevronLeft, ChevronRight, Close, DeleteOutline, EventRepeat,
   Logout, Menu, NotificationsNone, RadioButtonUnchecked, Star, StarBorder,
-  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined, MoreHoriz,
+  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined, MoreHoriz, ArrowUpward, ArrowDownward,
 } from "@mui/icons-material";
 import {
   Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
@@ -13,6 +13,7 @@ import {
 import { DateCalendar, TimeClock } from "@mui/x-date-pickers";
 import { isTaskInView, sortTasks } from "./taskViews.mjs";
 import { readNavigation } from "./navigation.mjs";
+import { moveStep, sortSteps } from "./steps.mjs";
 import { emptyState, normalizeState, readCachedState, readOutbox, removeCachedState, removeOutbox, writeCachedState, writeOutbox } from "./offlineState.mjs";
 import { formatJalali, formatReminderTime, moment, setReminderPeriod, toStorageDate } from "./dates.mjs";
 
@@ -274,7 +275,7 @@ function StepRow({ step, onPatch, onDelete, children }) {
   </div>;
 }
 
-function DetailPane({ task, notificationsReady, onEnableNotifications, onClose, onPatch, onDelete, onAddStep, onPatchStep, onDeleteStep }) {
+function DetailPane({ task, notificationsReady, onEnableNotifications, onClose, onPatch, onDelete, onAddStep, onPatchStep, onDeleteStep, onMoveStep }) {
   const [stepTitle, setStepTitle] = useState("");
   const [title, setTitle] = useState(task?.title || "");
   const [note, setNote] = useState(task?.note || "");
@@ -296,7 +297,10 @@ function DetailPane({ task, notificationsReady, onEnableNotifications, onClose, 
       <IconButton onClick={() => onPatch(task.id, { important: !task.important })}>{task.important ? <Star /> : <StarBorder />}</IconButton>
     </section>
     <section className="detailCard stepsCard">
-      {task.steps?.map((step) => <StepRow key={step.id} step={step} onPatch={onPatchStep} onDelete={onDeleteStep} />)}
+      {sortSteps(task.steps).map((step, index, steps) => <StepRow key={step.id} step={step} onPatch={onPatchStep} onDelete={onDeleteStep}>
+        <IconButton size="small" aria-label={`Move ${step.title} up`} disabled={index === 0} onClick={() => onMoveStep(task.id, step.id, -1)}><ArrowUpward fontSize="small" /></IconButton>
+        <IconButton size="small" aria-label={`Move ${step.title} down`} disabled={index === steps.length - 1} onClick={() => onMoveStep(task.id, step.id, 1)}><ArrowDownward fontSize="small" /></IconButton>
+      </StepRow>)}
       <form className="addStep" onSubmit={addStep}><Add /><input value={stepTitle} onChange={(e) => setStepTitle(e.target.value)} placeholder="Add step" /></form>
     </section>
     <section className="detailCard actionCard">
@@ -526,13 +530,20 @@ function App() {
   }
   async function addStep(taskId, title) {
     const timestamp = nowISO();
-    const step = { id: makeId(), taskId, title: title.trim(), done: false, createdAt: timestamp, updatedAt: timestamp };
+    const steps = stateRef.current.tasks.find((task) => task.id === taskId)?.steps || [];
+    const position = Math.max(0, ...steps.map((step) => step.position || 0)) + 1;
+    const step = { id: makeId(), taskId, title: title.trim(), done: false, position, createdAt: timestamp, updatedAt: timestamp };
     commitState((old) => ({ ...old, tasks: old.tasks.map((task) => task.id === taskId ? { ...task, updatedAt: timestamp, steps: [...(task.steps || []), step] } : task) }));
     if (navigator.onLine) await load();
   }
   async function patchStep(id, patch) {
     const timestamp = nowISO();
     commitState((old) => ({ ...old, tasks: old.tasks.map((task) => task.steps?.some((step) => step.id === id) ? { ...task, updatedAt: timestamp, steps: task.steps.map((step) => step.id === id ? { ...step, ...patch, updatedAt: timestamp } : step) } : task) }));
+    if (navigator.onLine) await load();
+  }
+  async function reorderStep(taskId, stepId, direction) {
+    const updatedAt = nowISO();
+    commitState((old) => ({ ...old, tasks: old.tasks.map((task) => task.id === taskId ? { ...task, updatedAt, steps: moveStep(task.steps, stepId, direction, updatedAt) } : task) }));
     if (navigator.onLine) await load();
   }
   async function deleteStep(id) {
@@ -676,7 +687,7 @@ function App() {
         </section>
       </div>
     </main>
-    <DetailPane task={selectedTask} notificationsReady={notificationsReady} onEnableNotifications={async () => { try { return await enableNotifications(); } catch (error) { fail(error); return false; } }} onClose={closeSelectedTask} onPatch={patchTask} onDelete={confirmTaskDelete} onAddStep={addStep} onPatchStep={patchStep} onDeleteStep={deleteStep} />
+    <DetailPane task={selectedTask} notificationsReady={notificationsReady} onEnableNotifications={async () => { try { return await enableNotifications(); } catch (error) { fail(error); return false; } }} onClose={closeSelectedTask} onPatch={patchTask} onDelete={confirmTaskDelete} onAddStep={addStep} onPatchStep={patchStep} onDeleteStep={deleteStep} onMoveStep={reorderStep} />
     <Dialog open={!!deleteConfirm} onClose={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))} fullWidth maxWidth="xs" className="confirmDialog"><DialogTitle>Delete this task?</DialogTitle><DialogContent><p>Delete this task from your lists?</p></DialogContent><DialogActions><Button onClick={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))}>Cancel</Button><Button color="error" variant="contained" onClick={() => { deleteTask(deleteConfirm); }}>Delete task</Button></DialogActions></Dialog>
     <Dialog open={newListOpen} onClose={closeNewList} fullWidth maxWidth="xs"><DialogTitle>{editingList ? "Rename list" : "New list"}</DialogTitle><DialogContent><TextField autoFocus fullWidth margin="dense" label="List name" value={newListName} onChange={(e) => setNewListName(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); createList(); } }} /></DialogContent><DialogActions><Button onClick={closeNewList}>Cancel</Button><Button variant="contained" disabled={!newListName.trim()} onClick={createList}>{editingList ? "Save" : "Create"}</Button></DialogActions></Dialog>
     <ActionMenu open={!!contextTask} onClose={closeTaskMenu} anchorReference="anchorPosition" anchorPosition={contextMenu ? { top: contextMenu.top, left: contextMenu.left } : undefined} slotProps={{ paper: { sx: { minWidth: 230, maxHeight: "min(70vh, 480px)" } } }}>
