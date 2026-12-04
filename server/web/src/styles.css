@@ -221,3 +221,6 @@ nav { display: grid; gap: 3px; }
  .calendarView .quickAdd { grid-column:2; grid-row:1; margin:0; }
  .calendarView .taskList { grid-column:2; grid-row:2; align-content:start; }
 }
+
+.listAction.MuiIconButton-root { flex: 0 0 28px; width: 28px; height: 32px; padding: 5px; color: var(--muted); }
+.listAction:hover, .listAction:focus-visible { color: var(--accent); }

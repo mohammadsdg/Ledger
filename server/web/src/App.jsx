@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import {
   Add, CalendarMonth, Check, ChevronLeft, ChevronRight, Close, DeleteOutline, EventRepeat,
   Logout, Menu, NotificationsNone, RadioButtonUnchecked, Star, StarBorder,
-  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive,
+  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined,
 } from "@mui/icons-material";
 import {
   Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
@@ -68,7 +68,7 @@ const views = [
   { id: "all", label: "All tasks", icon: TaskAlt },
 ];
 
-function Sidebar({ view, onSelectView, lists, counts, onNewList, onDeleteList, mobileOpen, closeMobile, onLogout, onResizeStart, notificationsReady, onEnableNotifications }) {
+function Sidebar({ view, onSelectView, lists, counts, onNewList, onRenameList, onDeleteList, mobileOpen, closeMobile, onLogout, onResizeStart, notificationsReady, onEnableNotifications }) {
   return <>
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={closeMobile} />}
     <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
@@ -78,11 +78,12 @@ function Sidebar({ view, onSelectView, lists, counts, onNewList, onDeleteList, m
           <Icon fontSize="small" /><span>{label}</span>{counts[id] > 0 && <b>{counts[id]}</b>}
         </button>)}
       </nav>
-      <div className="listHeading"><span>Lists</span><IconButton size="small" onClick={onNewList}><Add fontSize="small" /></IconButton></div>
+      <div className="listHeading"><span>Lists</span><IconButton size="small" aria-label="New list" onClick={onNewList}><Add fontSize="small" /></IconButton></div>
       <nav className="customLists">
         {lists.filter((list) => !SYSTEM_IDS.has(list.id)).map((list) => <div className={`navItem listNav ${view === list.id ? "active" : ""}`} key={list.id}>
           <button onClick={() => onSelectView(list.id)}><span className="listDot" /><span>{list.name}</span><b>{counts[list.id] || ""}</b></button>
-          <IconButton className="deleteList" size="small" onClick={() => onDeleteList(list)}><DeleteOutline fontSize="small" /></IconButton>
+          <IconButton className="listAction" size="small" aria-label={`Rename ${list.name}`} onClick={() => onRenameList(list)}><EditOutlined fontSize="small" /></IconButton>
+          <IconButton className="listAction" size="small" aria-label={`Delete ${list.name}`} onClick={() => onDeleteList(list)}><DeleteOutline fontSize="small" /></IconButton>
         </div>)}
       </nav>
       <div className="sidebarExtras"><button className="navItem" onClick={onEnableNotifications}><NotificationsActive fontSize="small"/><span>{notificationsReady ? "Notifications on" : "Enable notifications"}</span></button></div>
@@ -304,6 +305,7 @@ function App() {
   const [error, setError] = useState("");
   const [newListOpen, setNewListOpen] = useState(false);
   const [newListName, setNewListName] = useState("");
+  const [editingList, setEditingList] = useState(null);
   const [currentDay, setCurrentDay] = useState(todayKey());
   const [calendarDate, setCalendarDate] = useState(() => moment());
   const [notificationsReady, setNotificationsReady] = useState(false);
@@ -503,6 +505,12 @@ function App() {
   async function createList() {
     const name = newListName.trim(); if (!name) return;
     const timestamp = nowISO();
+    if (editingList) {
+      commitState((old) => ({ ...old, lists: old.lists.map((list) => list.id === editingList.id ? { ...list, name, updatedAt: timestamp } : list) }));
+      closeNewList();
+      if (navigator.onLine) await load();
+      return;
+    }
     const list = { id: makeId(), name, createdAt: timestamp, updatedAt: timestamp };
     commitState((old) => ({ ...old, lists: [...old.lists, list] }));
     history.replaceState({ ledger: true, view: list.id }, "", location.pathname); setView(list.id); setNewListName(""); setNewListOpen(false);
@@ -538,7 +546,12 @@ function App() {
     const dy = Math.abs(event.clientY - start.y);
     if (dx > 72 && dx > dy * 1.4) openMobileNav();
   }
-  function openNewList() { history.pushState({ ledger: true, view, layer: "new-list" }, "", location.pathname); setNewListOpen(true); }
+  function openNewList(list = null) {
+    setEditingList(list?.id ? list : null);
+    setNewListName(list?.id ? list.name : "");
+    history.pushState({ ledger: true, view, layer: "new-list" }, "", location.pathname);
+    setNewListOpen(true);
+  }
   function closeNewList() { if (history.state?.layer === "new-list") history.back(); else setNewListOpen(false); }
   function openLayer(layer, setter) { history.pushState({ ledger: true, view, layer }, "", location.pathname); setter(true); }
   function closeLayer(layer, setter) { if (history.state?.layer === layer) history.back(); else setter(false); }
@@ -568,7 +581,7 @@ function App() {
   if (authenticated === null) return <div className="centerLoader"><CircularProgress /></div>;
   if (!authenticated) return <Login onLogin={load} />;
   return <div className={`appShell ${selectedTask ? "detailsOpen" : ""}`} style={{ "--sidebar-width": `${sidebarWidth}px`, "--accent": "#5fb494", "--page-bg": "#14171a", "--wallpaper": backgroundUrl ? `url("${backgroundUrl}")` : "none" }}>
-    <Sidebar view={view} onSelectView={navigateView} lists={state.lists} counts={counts} onNewList={openNewList} onDeleteList={deleteList} mobileOpen={mobileOpen} closeMobile={closeMobileNav} onLogout={logout} onResizeStart={startSidebarResize} notificationsReady={notificationsReady} onEnableNotifications={requestNotifications} />
+    <Sidebar view={view} onSelectView={navigateView} lists={state.lists} counts={counts} onNewList={() => openNewList()} onRenameList={openNewList} onDeleteList={deleteList} mobileOpen={mobileOpen} closeMobile={closeMobileNav} onLogout={logout} onResizeStart={startSidebarResize} notificationsReady={notificationsReady} onEnableNotifications={requestNotifications} />
     <button className="mobileNavTrigger" onClick={openMobileNav} aria-label="Open lists"><Menu/><span>Lists</span></button>
     <main className="taskArea" data-view={view} onPointerDown={startMobileSwipe} onPointerUp={finishMobileSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
       <header className="topbar"><IconButton className="menuButton" onClick={openMobileNav}><Menu /></IconButton><div><h1>{title}</h1><span className="dateLine"><span>{formatJalali(view === "calendar" ? calendarDate : moment())}</span><span className={`syncBadge ${!online ? "offline" : syncPending ? "syncing" : "idle"}`} role="status" aria-label={!online ? "Offline; changes will sync when connected" : syncPending ? "Syncing changes" : "All changes synced"} title={!online ? "Offline — saved on this device" : syncPending ? "Syncing" : "Synced"}><i /></span></span></div><div className="backgroundActions"><input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadBackground}/><Tooltip title="Upload background for this list"><IconButton aria-label="Upload background for this list" onClick={() => uploadInput.current?.click()}><ImageOutlined /></IconButton></Tooltip>{backgroundUrl && <IconButton aria-label="Remove list background" onClick={clearBackground}><Close /></IconButton>}</div></header>
@@ -591,7 +604,7 @@ function App() {
     </main>
     <DetailPane task={selectedTask} notificationsReady={notificationsReady} onEnableNotifications={async () => { try { return await enableNotifications(); } catch (error) { fail(error); return false; } }} onClose={closeSelectedTask} onPatch={patchTask} onDelete={(id) => { history.pushState({ ledger: true, view, layer: "delete-confirm", taskId: id }, "", location.pathname); setDeleteConfirm(id); }} onAddStep={addStep} onPatchStep={patchStep} onDeleteStep={deleteStep} />
     <Dialog open={!!deleteConfirm} onClose={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))} fullWidth maxWidth="xs" className="confirmDialog"><DialogTitle>Delete this task?</DialogTitle><DialogContent><p>Delete this task from your lists?</p></DialogContent><DialogActions><Button onClick={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))}>Cancel</Button><Button color="error" variant="contained" onClick={() => { const id = deleteConfirm; closeLayer("delete-confirm", () => setDeleteConfirm(null)); deleteTask(id); }}>Delete task</Button></DialogActions></Dialog>
-    <Dialog open={newListOpen} onClose={closeNewList} fullWidth maxWidth="xs"><DialogTitle>New list</DialogTitle><DialogContent><TextField autoFocus fullWidth margin="dense" label="List name" value={newListName} onChange={(e) => setNewListName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createList()} /></DialogContent><DialogActions><Button onClick={closeNewList}>Cancel</Button><Button variant="contained" onClick={createList}>Create</Button></DialogActions></Dialog>
+    <Dialog open={newListOpen} onClose={closeNewList} fullWidth maxWidth="xs"><DialogTitle>{editingList ? "Rename list" : "New list"}</DialogTitle><DialogContent><TextField autoFocus fullWidth margin="dense" label="List name" value={newListName} onChange={(e) => setNewListName(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); createList(); } }} /></DialogContent><DialogActions><Button onClick={closeNewList}>Cancel</Button><Button variant="contained" disabled={!newListName.trim()} onClick={createList}>{editingList ? "Save" : "Create"}</Button></DialogActions></Dialog>
     <Snackbar open={!!error} autoHideDuration={5000} onClose={() => setError("")}><Alert severity="error" onClose={() => setError("")}>{error}</Alert></Snackbar>
   </div>;
 }
