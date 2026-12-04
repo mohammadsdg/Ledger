@@ -219,3 +219,7 @@ Ledger/
 ├── mobile/               Native Android preview
 └── docs/images/          App screenshots
 ```
+
+## License
+
+Ledger is licensed under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.

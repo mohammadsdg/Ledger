@@ -1,6 +1,7 @@
 {
   "name": "todo-cli",
   "version": "2.0.0",
+  "license": "MIT",
   "description": "Interactive, offline-first todo CLI that syncs with the shared todo-server API",
   "main": "todo.js",
   "type": "commonjs",
