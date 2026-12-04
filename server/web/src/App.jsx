@@ -300,6 +300,7 @@ function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addTitle, setAddTitle] = useState("");
+  const addTaskInput = useRef(null);
   const [error, setError] = useState("");
   const [newListOpen, setNewListOpen] = useState(false);
   const [newListName, setNewListName] = useState("");
@@ -472,6 +473,7 @@ function App() {
     const task = { id: makeId(), listId, title, done: false, myDay: view === "today" ? currentDay : view === "calendar" ? selectedDateKey : null, important: view === "important", reminderAt: null, dueDate: view === "planned" ? currentDay : view === "calendar" ? selectedDateKey : null, repeatRule: null, note: "", steps: [], createdAt: timestamp, updatedAt: timestamp };
     commitState((old) => ({ ...old, tasks: [task, ...old.tasks] }));
     setAddTitle("");
+    addTaskInput.current?.focus();
     if (navigator.onLine) await load();
   }
   async function deleteTask(id) {
@@ -572,7 +574,7 @@ function App() {
       <header className="topbar"><IconButton className="menuButton" onClick={openMobileNav}><Menu /></IconButton><div><h1>{title}</h1><span className="dateLine"><span>{formatJalali(view === "calendar" ? calendarDate : moment())}</span><span className={`syncBadge ${!online ? "offline" : syncPending ? "syncing" : "idle"}`} role="status" aria-label={!online ? "Offline; changes will sync when connected" : syncPending ? "Syncing changes" : "All changes synced"} title={!online ? "Offline — saved on this device" : syncPending ? "Syncing" : "Synced"}><i /></span></span></div><div className="backgroundActions"><input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadBackground}/><Tooltip title="Upload background for this list"><IconButton aria-label="Upload background for this list" onClick={() => uploadInput.current?.click()}><ImageOutlined /></IconButton></Tooltip>{backgroundUrl && <IconButton aria-label="Remove list background" onClick={clearBackground}><Close /></IconButton>}</div></header>
       <div className={`taskScroller ${view === "calendar" ? "calendarView" : ""}`}>
         {view === "calendar" && <CalendarPanel value={calendarDate} onChange={setCalendarDate} tasks={state.tasks} />}
-        <form className="quickAdd" onSubmit={addTask}><Add /><input aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit">Add</button></form>
+        <form className="quickAdd" onSubmit={addTask}><Add /><input ref={addTaskInput} aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit" disabled={!addTitle.trim()}>Add</button></form>
         <section className="taskList">
           {activeTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={state.lists.find((x) => x.id === task.listId)?.name} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
           {!visibleTasks.length && <div className="empty"><TaskAlt /><h2>Nothing here</h2></div>}
