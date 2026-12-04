@@ -212,3 +212,7 @@ npm ci
 npm run dev
 npm run check
 ```
+
+For desktop and mobile browser regression checks, run `npx playwright install chromium` once, then `npm run test:browser` in `server/`. These checks use a fixture API and do not touch your task database. Set `PLAYWRIGHT_EXECUTABLE_PATH` to use an existing Chromium executable.
+
+To check database upgrades and step persistence against a local MySQL/MariaDB test server, set `LEDGER_RUN_DATABASE_CHECK=1` and the usual `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD` values, then run `npm run test:database`. The check creates and removes a randomly named test database; the database account needs permission to do that.

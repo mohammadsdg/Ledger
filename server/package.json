@@ -4,14 +4,18 @@
   "description": "Shared API + web GUI for Todo CLI",
   "main": "server.js",
   "type": "commonjs",
-  "engines": { "node": ">=20.19.0" },
+  "engines": {
+    "node": "\u003e=20.19.0"
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite --host 127.0.0.1",
     "prestart": "npm run build",
     "start": "node server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check db.js && node --test && vite build"
+    "check": "node --check server.js \u0026\u0026 node --check db.js \u0026\u0026 node --test \u0026\u0026 vite build",
+    "test:browser": "npm run build \u0026\u0026 node browser-check.mjs",
+    "test:database": "node database-check.cjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -30,6 +34,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.4",
+    "playwright": "^1.65.2",
     "vite": "^7.1.9"
   }
 }
