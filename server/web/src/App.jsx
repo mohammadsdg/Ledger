@@ -52,10 +52,9 @@ function Login({ onLogin }) {
   }
   return <main className="loginPage">
     <form className="loginCard" onSubmit={submit}>
-      <div className="loginBrand"><div className="logoMark">§</div><span>Private task space</span></div><h1>Welcome back</h1><p>Sign in to open your Ledger and pick up where you left off.</p>
-      <TextField autoFocus fullWidth type="password" label="Ledger password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setPassword(""); }} />
+      <h1>Ledger</h1>
+      <TextField autoFocus fullWidth type="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setPassword(""); }} />
       <Button fullWidth variant="contained" type="submit" disabled={busy || !password}>{busy ? <CircularProgress size={22} /> : "Sign in"}</Button>
-      <small className="loginHint">Your tasks stay on your private Ledger server.</small>
       {error && <Alert severity="error">{error}</Alert>}
     </form>
   </main>;
