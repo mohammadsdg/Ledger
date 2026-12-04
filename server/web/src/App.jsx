@@ -3,12 +3,12 @@ import dayjs from "dayjs";
 import {
   Add, CalendarMonth, Check, ChevronLeft, ChevronRight, Close, DeleteOutline, EventRepeat,
   Logout, Menu, NotificationsNone, RadioButtonUnchecked, Star, StarBorder,
-  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined,
+  Sunny, TaskAlt, WbSunnyOutlined, ImageOutlined, NotificationsActive, EditOutlined, MoreHoriz,
 } from "@mui/icons-material";
 import {
   Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, IconButton, MenuItem, Select, Snackbar, TextField, ToggleButton,
-  ToggleButtonGroup, Tooltip,
+  ToggleButtonGroup, Tooltip, Menu as ActionMenu, Divider,
 } from "@mui/material";
 import { DateCalendar, TimeClock } from "@mui/x-date-pickers";
 import { isTaskInView, sortTasks } from "./taskViews.mjs";
@@ -93,17 +93,20 @@ function Sidebar({ view, onSelectView, lists, counts, onNewList, onRenameList, o
   </>;
 }
 
-function TaskRow({ task, listName, currentDay, onOpen, onToggleDone, onToggleImportant }) {
+function TaskRow({ task, listName, currentDay, onOpen, onToggleDone, onToggleImportant, onContextMenu }) {
   const missedMyDay = task.myDay && task.myDay < currentDay && !task.done;
   const missedLabel = missedMyDay && dayjs(currentDay).diff(dayjs(task.myDay), "day") === 1 ? "Yesterday" : "Missed My Day";
-  return <article className={`taskRow ${task.done ? "completed" : ""}`} onClick={() => onOpen(task.id)}>
+  return <article className={`taskRow ${task.done ? "completed" : ""}`} onClick={() => onOpen(task.id)} onContextMenu={(event) => { event.preventDefault(); onContextMenu(event, task); }} onKeyDown={(event) => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) { event.preventDefault(); onContextMenu(event, task); }
+  }}>
     <IconButton className="checkButton" aria-label={task.done ? "Mark incomplete" : "Mark complete"} onClick={(event) => { event.stopPropagation(); onToggleDone(task); }}>
       {task.done ? <Check /> : <RadioButtonUnchecked />}
     </IconButton>
-    <div className="taskCopy"><span className="taskTitle">{task.title}</span><span className="taskMeta">
+    <div className="taskCopy" role="button" tabIndex={0} aria-label={`Open ${task.title}`} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpen(task.id); } }}><span className="taskTitle">{task.title}</span><span className="taskMeta">
       {task.dueDate && <i className="dueBadge"><CalendarMonth fontSize="inherit" /> Due {formatJalali(task.dueDate, "jD jMMMM jYYYY")}</i>}{listName && <i>{listName}</i>}{task.myDay === currentDay && <i><Sunny fontSize="inherit" /> My Day</i>}{missedMyDay && <i className="missed"><Sunny fontSize="inherit" /> {missedLabel}</i>}{task.steps?.length > 0 && <i>{task.steps.filter((s) => s.done).length}/{task.steps.length} steps</i>}
     </span></div>
-    <Tooltip title={task.important ? "Remove from Important" : "Mark important"}><IconButton className="starButton" onClick={(event) => { event.stopPropagation(); onToggleImportant(task); }}>{task.important ? <Star /> : <StarBorder />}</IconButton></Tooltip>
+    <IconButton className="taskMenuButton" aria-label={`Actions for ${task.title}`} onClick={(event) => { event.stopPropagation(); onContextMenu(event, task); }}><MoreHoriz /></IconButton>
+    <Tooltip title={task.important ? "Remove from Important" : "Mark important"}><IconButton className="starButton" aria-label={task.important ? "Remove from Important" : "Mark important"} onClick={(event) => { event.stopPropagation(); onToggleImportant(task); }}>{task.important ? <Star /> : <StarBorder />}</IconButton></Tooltip>
   </article>;
 }
 
@@ -336,6 +339,7 @@ function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const swipeStart = useRef(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [contextMenu, setContextMenu] = useState(null);
   const [backgroundUrl, setBackgroundUrl] = useState("");
   const [backgroundRevision, setBackgroundRevision] = useState(0);
   const uploadInput = useRef(null);
@@ -412,6 +416,7 @@ function App() {
       setMobileOpen(next.mobileOpen);
       setNewListOpen(next.newListOpen);
       setDeleteConfirm(next.deleteConfirm);
+      setContextMenu(null);
     };
     if (!history.state?.ledger) {
       const taskId = new URLSearchParams(location.search).get("task");
@@ -461,6 +466,7 @@ function App() {
   useEffect(() => setCompletedOpen(false), [view]);
 
   const selectedTask = state.tasks.find((task) => task.id === selectedId);
+  const contextTask = state.tasks.find((task) => task.id === contextMenu?.taskId);
   const selectedDateKey = toStorageDate(calendarDate);
   const visibleTasks = useMemo(() => view === "calendar" ? state.tasks.filter((task) => task.dueDate === selectedDateKey || task.myDay === selectedDateKey || (task.reminderAt && toStorageDate(moment(task.reminderAt)) === selectedDateKey)) : state.tasks.filter((task) => isTaskInView(task, view, currentDay)), [state.tasks, view, currentDay, selectedDateKey]);
   const activeTasks = useMemo(() => sortTasks(visibleTasks.filter((task) => !task.done)), [visibleTasks]);
@@ -569,6 +575,29 @@ function App() {
     else history.pushState(entry, "", `?task=${encodeURIComponent(id)}`);
     setSelectedId(id);
   }
+  function openTaskMenu(event, task) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    history.pushState({ ledger: true, view, layer: "task-menu" }, "");
+    setContextMenu({ taskId: task.id, left: event.clientX || rect.left + 20, top: event.clientY || rect.bottom });
+  }
+  function closeTaskMenu() {
+    setContextMenu(null);
+    if (history.state?.layer === "task-menu") history.back();
+  }
+  function applyTaskAction(patch) {
+    const taskId = contextMenu.taskId;
+    closeTaskMenu();
+    patchTask(taskId, patch);
+  }
+  function confirmTaskDelete(id, fromMenu = false) {
+    if (fromMenu) {
+      history.replaceState({ ledger: true, view, layer: "task", taskId: id }, "", `?task=${encodeURIComponent(id)}`);
+      setSelectedId(id);
+      setContextMenu(null);
+    }
+    history.pushState({ ledger: true, view, layer: "delete-confirm", taskId: id }, "");
+    setDeleteConfirm(id);
+  }
   function closeSelectedTask() {
     setSelectedId(null);
     setDeleteConfirm(null);
@@ -634,22 +663,34 @@ function App() {
         {view === "calendar" && <CalendarPanel value={calendarDate} onChange={setCalendarDate} tasks={state.tasks} />}
         <form className="quickAdd" onSubmit={addTask}><Add /><input ref={addTaskInput} aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit" disabled={!addTitle.trim()}>Add</button></form>
         <section className="taskList">
-          {activeTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
+          {activeTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onContextMenu={openTaskMenu} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
           {!visibleTasks.length && <div className="empty"><TaskAlt /><h2>Nothing here</h2></div>}
           {!!completedTasks.length && <section className={`completedSection ${completedOpen ? "open" : ""}`}>
             <button className="completedToggle" type="button" aria-expanded={completedOpen} aria-controls="completed-tasks" onClick={() => setCompletedOpen((open) => !open)}>
               <ChevronRight /><strong>Completed</strong><span>{completedTasks.length}</span>
             </button>
             {completedOpen && <div className="completedTasks" id="completed-tasks">
-              {completedTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
+              {completedTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onContextMenu={openTaskMenu} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
             </div>}
           </section>}
         </section>
       </div>
     </main>
-    <DetailPane task={selectedTask} notificationsReady={notificationsReady} onEnableNotifications={async () => { try { return await enableNotifications(); } catch (error) { fail(error); return false; } }} onClose={closeSelectedTask} onPatch={patchTask} onDelete={(id) => { history.pushState({ ledger: true, view, layer: "delete-confirm", taskId: id }, "", location.pathname); setDeleteConfirm(id); }} onAddStep={addStep} onPatchStep={patchStep} onDeleteStep={deleteStep} />
+    <DetailPane task={selectedTask} notificationsReady={notificationsReady} onEnableNotifications={async () => { try { return await enableNotifications(); } catch (error) { fail(error); return false; } }} onClose={closeSelectedTask} onPatch={patchTask} onDelete={confirmTaskDelete} onAddStep={addStep} onPatchStep={patchStep} onDeleteStep={deleteStep} />
     <Dialog open={!!deleteConfirm} onClose={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))} fullWidth maxWidth="xs" className="confirmDialog"><DialogTitle>Delete this task?</DialogTitle><DialogContent><p>Delete this task from your lists?</p></DialogContent><DialogActions><Button onClick={() => closeLayer("delete-confirm", () => setDeleteConfirm(null))}>Cancel</Button><Button color="error" variant="contained" onClick={() => { deleteTask(deleteConfirm); }}>Delete task</Button></DialogActions></Dialog>
     <Dialog open={newListOpen} onClose={closeNewList} fullWidth maxWidth="xs"><DialogTitle>{editingList ? "Rename list" : "New list"}</DialogTitle><DialogContent><TextField autoFocus fullWidth margin="dense" label="List name" value={newListName} onChange={(e) => setNewListName(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); createList(); } }} /></DialogContent><DialogActions><Button onClick={closeNewList}>Cancel</Button><Button variant="contained" disabled={!newListName.trim()} onClick={createList}>{editingList ? "Save" : "Create"}</Button></DialogActions></Dialog>
+    <ActionMenu open={!!contextTask} onClose={closeTaskMenu} anchorReference="anchorPosition" anchorPosition={contextMenu ? { top: contextMenu.top, left: contextMenu.left } : undefined} slotProps={{ paper: { sx: { minWidth: 230, maxHeight: "min(70vh, 480px)" } } }}>
+      {contextTask && [
+        <MenuItem key="done" onClick={() => applyTaskAction({ done: !contextTask.done })}>{contextTask.done ? "Mark incomplete" : "Mark complete"}</MenuItem>,
+        <MenuItem key="important" onClick={() => applyTaskAction({ important: !contextTask.important })}>{contextTask.important ? "Remove from Important" : "Mark important"}</MenuItem>,
+        <MenuItem key="today" onClick={() => applyTaskAction({ myDay: contextTask.myDay === currentDay ? null : currentDay })}>{contextTask.myDay === currentDay ? "Remove from My Day" : "Add to My Day"}</MenuItem>,
+        <Divider key="divider" />,
+        <li key="move-label" className="menuLabel" role="presentation">Move to</li>,
+        ...state.lists.map((list) => <MenuItem key={list.id} disabled={contextTask.listId === list.id} onClick={() => applyTaskAction({ listId: list.id })}>{list.name}</MenuItem>),
+        <Divider key="delete-divider" />,
+        <MenuItem key="delete" sx={{ color: "error.main" }} onClick={() => confirmTaskDelete(contextTask.id, true)}>Delete task</MenuItem>,
+      ]}
+    </ActionMenu>
     <Snackbar open={!!error} autoHideDuration={5000} onClose={() => setError("")}><Alert severity="error" onClose={() => setError("")}>{error}</Alert></Snackbar>
   </div>;
 }

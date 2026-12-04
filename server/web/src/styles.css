@@ -227,3 +227,6 @@ nav { display: grid; gap: 3px; }
 
 .stepTitle { width: 0; border: 0; padding: 10px 4px; border-radius: 4px; background: transparent; color: inherit; }
 .stepTitle:focus { background: rgba(255,255,255,.04); }
+
+.menuLabel { padding: 8px 16px; color: var(--muted); font-size: 12px; }
+.taskMenuButton { color: var(--muted) !important; }
