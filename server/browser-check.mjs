@@ -77,6 +77,7 @@ async function setup(mobile = false, authenticated = true) {
     deletedLists: [],
   };
   const page = await context.newPage();
+  page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
@@ -105,6 +106,50 @@ async function waitFor(condition) {
 }
 async function heading(page, name) {
   await page.getByRole("heading", { name, exact: true }).waitFor();
+}
+async function touch(page, points, hold = 0) {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [points[0]],
+  });
+  if (hold) await new Promise((resolve) => setTimeout(resolve, hold));
+  for (const point of points.slice(1))
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [point],
+    });
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await client.detach();
+}
+async function drag(page, source, target, mobile) {
+  const from = await source.boundingBox(),
+    to = await target.boundingBox();
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const end = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  if (mobile) {
+    const points = Array.from({ length: 14 }, (_, i) => ({
+      x: start.x + ((end.x - start.x) * i) / 13,
+      y: start.y + ((end.y - start.y) * i) / 13,
+    }));
+    await touch(page, points, 250);
+  } else {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 8, start.y, { steps: 2 });
+    await page.mouse.move(end.x, end.y, { steps: 14 });
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(300);
+  await waitFor(
+    async () =>
+      (await page
+        .locator(".dragOverlay .taskRow, .dragOverlay .stepRow")
+        .count()) === 0,
+  );
 }
 try {
   {
@@ -141,8 +186,12 @@ try {
       0,
     );
     const input = page.getByRole("textbox", { name: "Add a task to Work" });
+    assert.equal(await page.getByRole("searchbox").count(), 0);
+    assert.equal(await page.locator(".taskMenuButton, .listAction").count(), 0);
+    if (mobile)
+      await page.getByRole("button", { name: "Add task", exact: true }).click();
     await input.fill("Fresh task");
-    await page.locator(".quickAdd button").click();
+    await page.locator(".quickAdd button[type=submit]").click();
     await waitFor(async () => (await titles()).includes("Fresh task"));
     assert.equal(
       await input.evaluate((el) => el === document.activeElement),
@@ -152,6 +201,8 @@ try {
       "Priority task",
       "Fresh task",
     ]);
+    if (mobile)
+      await page.getByRole("button", { name: "Close task entry" }).click();
     const freshRow = page.locator(".taskRow").filter({ hasText: "Fresh task" });
     await freshRow
       .getByRole("button", { name: "Mark important", exact: true })
@@ -169,6 +220,17 @@ try {
       .getByRole("button", { name: "Mark incomplete", exact: true })
       .click();
     await waitFor(async () => (await titles()).includes("Fresh task"));
+    await drag(
+      page,
+      page.getByRole("button", { name: "Open Old task", exact: true }),
+      page.getByRole("button", { name: "Open New task", exact: true }),
+      mobile,
+    );
+    await waitFor(
+      async () =>
+        JSON.stringify(await titles()) ===
+        JSON.stringify(["Priority task", "Fresh task", "Old task", "New task"]),
+    );
     await page
       .getByRole("button", { name: "Open Priority task", exact: true })
       .click();
@@ -187,9 +249,12 @@ try {
     await stepInput.press("Escape");
     assert.equal(await stepInput.inputValue(), "Edited step");
     assert.equal(await page.locator(".detailPane").count(), 1);
-    await page
-      .getByRole("button", { name: "Move Second step up", exact: true })
-      .click();
+    await drag(
+      page,
+      page.getByRole("button", { name: "Drag Second step", exact: true }),
+      page.getByRole("button", { name: "Drag Edited step", exact: true }),
+      mobile,
+    );
     await waitFor(
       async () =>
         (await page
@@ -225,12 +290,25 @@ try {
     );
     await heading(page, "Work");
     if (mobile) {
-      await page.getByRole("button", { name: "Open navigation" }).click();
+      const row = await page
+        .getByRole("button", { name: "Open Priority task", exact: true })
+        .boundingBox();
+      const y = row.y + row.height / 2;
+      await touch(page, [
+        { x: 140, y },
+        { x: 190, y: y + 1 },
+        { x: 250, y: y + 2 },
+        { x: 320, y: y + 2 },
+      ]);
+      await page.locator(".sidebar.open").waitFor();
       await page.keyboard.press("Escape");
       await heading(page, "My Day");
       assert.equal(await page.locator(".sidebar.open").count(), 0);
       await navigate("Work");
-      await page.getByRole("button", { name: "Actions for Old task" }).click();
+      await page
+        .locator(".taskRow")
+        .filter({ hasText: "Old task" })
+        .click({ button: "right" });
     } else
       await page
         .locator(".taskRow")
@@ -243,14 +321,29 @@ try {
       "home",
     );
     await page
+      .getByRole("button", { name: "Search tasks", exact: true })
+      .click();
+    await page
       .getByRole("searchbox", { name: "Find a task in this list" })
       .fill("fresh");
     assert.deepEqual(await titles(), ["Fresh task"]);
     await page.getByRole("searchbox").fill("");
+    await page
+      .getByRole("button", { name: "Close search", exact: true })
+      .click();
+    assert.equal(await page.getByRole("searchbox").count(), 0);
     if (mobile)
       await page.getByRole("button", { name: "Open navigation" }).click();
+    const workLink = page
+      .getByRole("navigation", { name: "Your lists" })
+      .getByRole("button", { name: /^Work/ });
+    if (mobile) {
+      await workLink.scrollIntoViewIfNeeded();
+      const box = await workLink.boundingBox();
+      await touch(page, [{ x: box.x + 70, y: box.y + box.height / 2 }], 650);
+    } else await workLink.click({ button: "right" });
     await page
-      .getByRole("button", { name: "Rename Work", exact: true })
+      .getByRole("menuitem", { name: "Rename list", exact: true })
       .click();
     await page.getByLabel("List name", { exact: true }).fill("Projects");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -261,7 +354,10 @@ try {
     if (mobile)
       await page.getByRole("button", { name: "Back to tasks" }).click();
     await heading(page, "Projects");
-    await page.getByRole("button", { name: "Actions for Fresh task" }).click();
+    await page
+      .locator(".taskRow")
+      .filter({ hasText: "Fresh task" })
+      .click({ button: "right" });
     await page
       .getByRole("menuitem", { name: "Delete task", exact: true })
       .click();
@@ -281,9 +377,13 @@ try {
     );
     assert.deepEqual(errors, []);
 
+    if (process.env.LEDGER_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: `${process.env.LEDGER_SCREENSHOT_DIR}/${mobile ? "mobile" : "desktop"}.png`,
+      });
     await context.close();
     console.log(
-      `PASS: ${mobile ? "mobile" : "desktop"} ordering, focus, metadata, step editing/reordering, Escape, Back, nested dialogs, task move, search, rename, overflow`,
+      `PASS: ${mobile ? "mobile" : "desktop"} mouse/touch drag-and-drop, optional search, clean controls, mobile capture, center swipe, step editing, Back, rename, and persistence`,
     );
   }
 } finally {

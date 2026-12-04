@@ -35,6 +35,7 @@ Ledger gives you a calm task space that you run yourself. Use it in a browser, i
 - **A clear daily flow.** My Day, Important, Planned, All tasks, Calendar, and your own lists each have a focused purpose.
 - **Persian calendar planning.** Pick a Jalali date, see tasks planned for that day, and add a new task directly to it.
 - **Useful task details.** Break work into steps, add notes, set due dates and reminders, and schedule repeating tasks.
+- **Drag to reorder.** Drag task text with a mouse, or touch and hold it before dragging on a phone. Use the grip beside a step to reorder steps. Important tasks stay first. Search opens only when you select its icon; on phones, the bottom-right plus button opens task entry. Right-click a list or touch and hold it to rename or delete it.
 - **Offline access.** The installed PWA can open its cached app shell and last synced task list. Changes made offline stay on the device and sync when a connection returns.
 - **Live updates.** Open clients refresh from the server while online, so changes show up without a manual reload.
 - **Web Push reminders.** Supported Android and desktop browsers can receive reminders while Ledger is closed, provided the phone and your Ledger server can reach the internet.
