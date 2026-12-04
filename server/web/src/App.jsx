@@ -20,11 +20,8 @@ import {
   WbSunnyOutlined,
   ImageOutlined,
   NotificationsActive,
-  EditOutlined,
-  MoreHoriz,
-  ArrowUpward,
-  ArrowDownward,
   Search,
+  DragHandle,
 } from "@mui/icons-material";
 import {
   Alert,
@@ -47,7 +44,7 @@ import {
   Divider,
 } from "@mui/material";
 import { DateCalendar, TimeClock } from "@mui/x-date-pickers";
-import { isTaskInView, sortTasks } from "./taskViews.mjs";
+import { isTaskInView, sortTasks, moveTask } from "./taskViews.mjs";
 import { readNavigation } from "./navigation.mjs";
 import { moveStep, sortSteps } from "./steps.mjs";
 import {
@@ -70,6 +67,8 @@ import {
 
 import CalendarPanel from "./CalendarPanel";
 import { background } from "./backgrounds";
+import SortableList from "./SortableList";
+import useLongPress from "./useLongPress";
 
 const API = "/api";
 const AUTH_CACHE_KEY = "ledger-offline-auth-v1";
@@ -156,14 +155,45 @@ const views = [
   { id: "all", label: "All tasks", icon: TaskAlt },
 ];
 
+function ListLink({ list, count, active, onSelect, onMenu }) {
+  const press = useLongPress((event) => onMenu(event, list), false, false);
+  return (
+    <div
+      className={`navItem listNav ${active ? "active" : ""}`}
+      {...press}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onMenu(event, list);
+      }}
+    >
+      <button
+        aria-current={active ? "page" : undefined}
+        onClick={() => onSelect(list.id)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "ContextMenu" ||
+            (event.shiftKey && event.key === "F10")
+          ) {
+            event.preventDefault();
+            onMenu(event, list);
+          }
+        }}
+      >
+        <span className="listDot" />
+        <span>{list.name}</span>
+        <b>{count || ""}</b>
+      </button>
+    </div>
+  );
+}
+
 function Sidebar({
   view,
   onSelectView,
   lists,
   counts,
   onNewList,
-  onRenameList,
-  onDeleteList,
+  onListMenu,
   mobileOpen,
   closeMobile,
   onLogout,
@@ -249,35 +279,14 @@ function Sidebar({
           {lists
             .filter((list) => !SYSTEM_IDS.has(list.id))
             .map((list) => (
-              <div
-                className={`navItem listNav ${view === list.id ? "active" : ""}`}
+              <ListLink
                 key={list.id}
-              >
-                <button
-                  aria-current={view === list.id ? "page" : undefined}
-                  onClick={() => onSelectView(list.id)}
-                >
-                  <span className="listDot" />
-                  <span>{list.name}</span>
-                  <b>{counts[list.id] || ""}</b>
-                </button>
-                <IconButton
-                  className="listAction"
-                  size="small"
-                  aria-label={`Rename ${list.name}`}
-                  onClick={() => onRenameList(list)}
-                >
-                  <EditOutlined fontSize="small" />
-                </IconButton>
-                <IconButton
-                  className="listAction"
-                  size="small"
-                  aria-label={`Delete ${list.name}`}
-                  onClick={() => onDeleteList(list)}
-                >
-                  <DeleteOutline fontSize="small" />
-                </IconButton>
-              </div>
+                list={list}
+                count={counts[list.id]}
+                active={view === list.id}
+                onSelect={onSelectView}
+                onMenu={onListMenu}
+              />
             ))}
         </nav>
         <div className="sidebarExtras">
@@ -306,7 +315,12 @@ function TaskRow({
   onToggleDone,
   onToggleImportant,
   onContextMenu,
+  drag,
 }) {
+  const press = useLongPress(
+    (event) => onContextMenu(event, task),
+    drag?.isDragging,
+  );
   const missedMyDay = task.myDay && task.myDay < currentDay && !task.done;
   const missedLabel =
     missedMyDay && dayjs(currentDay).diff(dayjs(task.myDay), "day") === 1
@@ -314,7 +328,10 @@ function TaskRow({
       : "Missed My Day";
   return (
     <article
-      className={`taskRow ${task.done ? "completed" : ""}`}
+      ref={drag?.ref}
+      style={drag?.style}
+      {...press}
+      className={`taskRow ${task.done ? "completed" : ""} ${drag?.isDragging ? "dragging" : ""}`}
       onClick={() => onOpen(task.id)}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -341,12 +358,15 @@ function TaskRow({
         {task.done ? <Check /> : <RadioButtonUnchecked />}
       </IconButton>
       <div
+        {...drag?.attributes}
+        {...drag?.listeners}
         className="taskCopy"
         role="button"
         tabIndex={0}
         aria-label={`Open ${task.title}`}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
+          drag?.listeners?.onKeyDown?.(event);
+          if (!event.defaultPrevented && event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();
             onOpen(task.id);
@@ -380,16 +400,6 @@ function TaskRow({
           )}
         </span>
       </div>
-      <IconButton
-        className="taskMenuButton"
-        aria-label={`Actions for ${task.title}`}
-        onClick={(event) => {
-          event.stopPropagation();
-          onContextMenu(event, task);
-        }}
-      >
-        <MoreHoriz />
-      </IconButton>
       <Tooltip
         title={task.important ? "Remove from Important" : "Mark important"}
       >
@@ -688,7 +698,7 @@ function DueDateControl({ taskId, value, onSave }) {
   );
 }
 
-function StepRow({ step, onPatch, onDelete, children }) {
+function StepRow({ step, onPatch, onDelete, drag }) {
   const [title, setTitle] = useState(step.title);
   const cancelling = useRef(false);
   useEffect(() => setTitle(step.title), [step.title]);
@@ -704,7 +714,21 @@ function StepRow({ step, onPatch, onDelete, children }) {
   }
 
   return (
-    <div className="stepRow">
+    <div
+      ref={drag?.ref}
+      style={drag?.style}
+      className={`stepRow ${drag?.isDragging ? "dragging" : ""}`}
+    >
+      <span
+        className="stepGrip"
+        {...drag?.attributes}
+        {...drag?.listeners}
+        role="button"
+        tabIndex={0}
+        aria-label={`Drag ${step.title}`}
+      >
+        <DragHandle fontSize="small" />
+      </span>
       <Checkbox
         size="small"
         checked={step.done}
@@ -731,7 +755,6 @@ function StepRow({ step, onPatch, onDelete, children }) {
           }
         }}
       />
-      {children}
       <IconButton
         size="small"
         aria-label={`Delete ${step.title}`}
@@ -745,6 +768,7 @@ function StepRow({ step, onPatch, onDelete, children }) {
 
 function DetailPane({
   task,
+  lists,
   notificationsReady,
   onEnableNotifications,
   onClose,
@@ -754,6 +778,7 @@ function DetailPane({
   onPatchStep,
   onDeleteStep,
   onMoveStep,
+  onDragChange,
 }) {
   const [stepTitle, setStepTitle] = useState("");
   const [title, setTitle] = useState(task?.title || "");
@@ -810,31 +835,20 @@ function DetailPane({
         </IconButton>
       </section>
       <section className="detailCard stepsCard">
-        {sortSteps(task.steps).map((step, index, steps) => (
-          <StepRow
-            key={step.id}
-            step={step}
-            onPatch={onPatchStep}
-            onDelete={onDeleteStep}
-          >
-            <IconButton
-              size="small"
-              aria-label={`Move ${step.title} up`}
-              disabled={index === 0}
-              onClick={() => onMoveStep(task.id, step.id, -1)}
-            >
-              <ArrowUpward fontSize="small" />
-            </IconButton>
-            <IconButton
-              size="small"
-              aria-label={`Move ${step.title} down`}
-              disabled={index === steps.length - 1}
-              onClick={() => onMoveStep(task.id, step.id, 1)}
-            >
-              <ArrowDownward fontSize="small" />
-            </IconButton>
-          </StepRow>
-        ))}
+        <SortableList
+          items={sortSteps(task.steps)}
+          onDragChange={onDragChange}
+          onReorder={(id, overId) => onMoveStep(task.id, id, overId)}
+        >
+          {(step, drag) => (
+            <StepRow
+              step={step}
+              drag={drag}
+              onPatch={onPatchStep}
+              onDelete={onDeleteStep}
+            />
+          )}
+        </SortableList>
         <form className="addStep" onSubmit={addStep}>
           <Add />
           <input
@@ -855,6 +869,21 @@ function DetailPane({
           <span>{inMyDay ? "Added to My Day" : "Add to My Day"}</span>
           {inMyDay && <Check />}
         </button>
+      </section>
+      <section className="detailCard taskListPicker">
+        <TextField
+          select
+          fullWidth
+          label="List"
+          value={task.listId}
+          onChange={(event) => onPatch(task.id, { listId: event.target.value })}
+        >
+          {lists.map((list) => (
+            <MenuItem key={list.id} value={list.id}>
+              {list.name}
+            </MenuItem>
+          ))}
+        </TextField>
       </section>
       <section className="detailCard scheduleCard">
         <ReminderControl
@@ -931,9 +960,62 @@ function App() {
   const [notificationsReady, setNotificationsReady] = useState(false);
   const [completedOpen, setCompletedOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileAddOpen, setMobileAddOpen] = useState(false);
+  const [listMenu, setListMenu] = useState(null);
   const [syncPending, setSyncPending] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const swipeStart = useRef(null);
+  const draggingTask = useRef(false);
+  const taskArea = useRef(null);
+  const ignoreClickUntil = useRef(0);
+  useEffect(() => {
+    const area = taskArea.current;
+    if (!area || !authenticated) return;
+    function start(event) {
+      if (
+        innerWidth > 800 ||
+        mobileOpen ||
+        selectedId ||
+        draggingTask.current ||
+        event.touches.length !== 1 ||
+        event.target.closest("button, input, textarea, select")
+      )
+        return;
+      const touch = event.touches[0];
+      swipeStart.current = { x: touch.clientX, y: touch.clientY };
+    }
+    function move(event) {
+      const origin = swipeStart.current;
+      if (!origin || draggingTask.current || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - origin.x,
+        dy = Math.abs(touch.clientY - origin.y);
+      if (dy > 24 && dy > Math.abs(dx)) {
+        swipeStart.current = null;
+        return;
+      }
+      if (dx > 16 && dx > dy * 1.4 && event.cancelable) event.preventDefault();
+      if (dx > 72 && dx > dy * 1.4) {
+        swipeStart.current = null;
+        ignoreClickUntil.current = performance.now() + 400;
+        openMobileNav();
+      }
+    }
+    const end = () => {
+      swipeStart.current = null;
+    };
+    area.addEventListener("touchstart", start, { passive: true });
+    area.addEventListener("touchmove", move, { passive: false });
+    area.addEventListener("touchend", end);
+    area.addEventListener("touchcancel", end);
+    return () => {
+      area.removeEventListener("touchstart", start);
+      area.removeEventListener("touchmove", move);
+      area.removeEventListener("touchend", end);
+      area.removeEventListener("touchcancel", end);
+    };
+  }, [authenticated, mobileOpen, selectedId, view]);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
   const [backgroundUrl, setBackgroundUrl] = useState("");
@@ -1039,8 +1121,10 @@ function App() {
     }
   }
   async function refreshRemote() {
+    if (draggingTask.current) return;
     try {
       const remote = await request("/state");
+      if (draggingTask.current) return;
       const local = stateRef.current;
       const dirty = readOutbox();
       if (dirty) {
@@ -1071,6 +1155,8 @@ function App() {
       setNewListOpen(next.newListOpen);
       setDeleteConfirm(next.deleteConfirm);
       setContextMenu(null);
+      setListMenu(null);
+      setMobileAddOpen(entry?.layer === "add-task");
     };
     if (!history.state?.ledger) {
       const taskId = new URLSearchParams(location.search).get("task");
@@ -1100,7 +1186,14 @@ function App() {
         document.querySelector('[role="dialog"], [role="menu"]')
       )
         return;
-      if (selectedId) {
+      if (mobileAddOpen) {
+        event.preventDefault();
+        closeMobileAdd();
+      } else if (searchOpen) {
+        event.preventDefault();
+        setSearch("");
+        setSearchOpen(false);
+      } else if (selectedId) {
         event.preventDefault();
         document.activeElement?.blur();
         closeSelectedTask();
@@ -1122,7 +1215,7 @@ function App() {
     }
     addEventListener("keydown", onEscape);
     return () => removeEventListener("keydown", onEscape);
-  }, [selectedId, mobileOpen, view]);
+  }, [selectedId, mobileOpen, view, searchOpen, mobileAddOpen]);
   useEffect(() => {
     fetch(`${API}/auth/status`)
       .then((r) => {
@@ -1185,6 +1278,8 @@ function App() {
   useEffect(() => {
     setCompletedOpen(false);
     setSearch("");
+    setSearchOpen(false);
+    setMobileAddOpen(false);
   }, [view]);
 
   const selectedTask = state.tasks.find((task) => task.id === selectedId);
@@ -1418,7 +1513,7 @@ function App() {
     }));
     if (navigator.onLine) await load();
   }
-  async function reorderStep(taskId, stepId, direction) {
+  async function reorderStep(taskId, stepId, targetId) {
     const updatedAt = nowISO();
     commitState((old) => ({
       ...old,
@@ -1427,10 +1522,20 @@ function App() {
           ? {
               ...task,
               updatedAt,
-              steps: moveStep(task.steps, stepId, direction, updatedAt),
+              steps: moveStep(task.steps, stepId, targetId, updatedAt),
             }
           : task,
       ),
+    }));
+    if (navigator.onLine) await load();
+  }
+  async function reorderTask(id, targetId) {
+    const moved = moveTask(activeTasks, id, targetId, nowISO());
+    if (moved === activeTasks) return;
+    const byId = new Map(moved.map((task) => [task.id, task]));
+    commitState((old) => ({
+      ...old,
+      tasks: old.tasks.map((task) => byId.get(task.id) || task),
     }));
     if (navigator.onLine) await load();
   }
@@ -1557,6 +1662,35 @@ function App() {
       top: event.clientY || rect.bottom,
     });
   }
+  function openListMenu(event, list) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (history.state?.layer !== "list-menu")
+      history.pushState(
+        { ledger: true, view, layer: "list-menu", fromSidebar: mobileOpen },
+        "",
+      );
+    setListMenu({
+      list,
+      left: event.clientX || rect.left + 20,
+      top: event.clientY || rect.bottom,
+    });
+  }
+  function closeListMenu() {
+    setListMenu(null);
+    if (history.state?.layer === "list-menu") history.back();
+  }
+  function openMobileAdd() {
+    history.pushState({ ledger: true, view, layer: "add-task" }, "");
+    setMobileAddOpen(true);
+    requestAnimationFrame(() => {
+      addTaskInput.current?.scrollIntoView({ block: "nearest" });
+      addTaskInput.current?.focus();
+    });
+  }
+  function closeMobileAdd() {
+    setMobileAddOpen(false);
+    if (history.state?.layer === "add-task") history.back();
+  }
   function closeTaskMenu() {
     setContextMenu(null);
     if (history.state?.layer === "task-menu") history.back();
@@ -1603,37 +1737,13 @@ function App() {
     if (history.state?.layer === "sidebar") history.back();
     else setMobileOpen(false);
   }
-  function startMobileSwipe(event) {
-    if (
-      innerWidth > 800 ||
-      mobileOpen ||
-      selectedTask ||
-      event.pointerType === "mouse"
-    )
-      return;
-    if (
-      event.clientX > 28 ||
-      event.target.closest("button, input, textarea, select")
-    )
-      return;
-    swipeStart.current = {
-      x: event.clientX,
-      y: event.clientY,
-      id: event.pointerId,
-    };
-  }
-  function finishMobileSwipe(event) {
-    const start = swipeStart.current;
-    swipeStart.current = null;
-    if (!start || start.id !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = Math.abs(event.clientY - start.y);
-    if (dx > 72 && dx > dy * 1.4) openMobileNav();
-  }
   function openNewList(list = null) {
     setEditingList(list?.id ? list : null);
     setNewListName(list?.id ? list.name : "");
-    history.pushState(
+    const method =
+      history.state?.layer === "list-menu" ? "replaceState" : "pushState";
+    setListMenu(null);
+    history[method](
       { ledger: true, view, layer: "new-list" },
       "",
       location.pathname,
@@ -1677,11 +1787,12 @@ function App() {
     addEventListener("pointercancel", stop);
   }
 
-  function renderTask(task) {
+  function renderTask(task, drag) {
     return (
       <TaskRow
         key={task.id}
         task={task}
+        drag={drag}
         currentDay={currentDay}
         listName={
           view !== task.listId
@@ -1708,6 +1819,16 @@ function App() {
   return (
     <div
       className={`appShell ${selectedTask ? "detailsOpen" : ""}`}
+      onClickCapture={(event) => {
+        const fromTouch =
+          event.nativeEvent.pointerType === "touch" ||
+          event.nativeEvent.sourceCapabilities?.firesTouchEvents;
+        if (fromTouch && performance.now() < ignoreClickUntil.current) {
+          event.preventDefault();
+          event.stopPropagation();
+          ignoreClickUntil.current = 0;
+        }
+      }}
       style={{
         "--sidebar-width": `${sidebarWidth}px`,
         "--accent": "#5fb494",
@@ -1721,8 +1842,7 @@ function App() {
         lists={state.lists}
         counts={counts}
         onNewList={() => openNewList()}
-        onRenameList={openNewList}
-        onDeleteList={deleteList}
+        onListMenu={openListMenu}
         mobileOpen={mobileOpen}
         closeMobile={closeMobileNav}
         onLogout={logout}
@@ -1734,11 +1854,7 @@ function App() {
         className="taskArea"
         inert={mobileOpen}
         data-view={view}
-        onPointerDown={startMobileSwipe}
-        onPointerUp={finishMobileSwipe}
-        onPointerCancel={() => {
-          swipeStart.current = null;
-        }}
+        ref={taskArea}
       >
         <header className="topbar">
           <IconButton
@@ -1750,7 +1866,20 @@ function App() {
             <Menu />
           </IconButton>
           <div>
-            <h1 tabIndex={-1}>{title}</h1>
+            <h1
+              tabIndex={-1}
+              onContextMenu={(event) => {
+                const list = state.lists.find(
+                  (list) => list.id === view && !SYSTEM_IDS.has(list.id),
+                );
+                if (list) {
+                  event.preventDefault();
+                  openListMenu(event, list);
+                }
+              }}
+            >
+              {title}
+            </h1>
             <span className="dateLine">
               <span>
                 {formatJalali(view === "calendar" ? calendarDate : moment())}
@@ -1778,6 +1907,18 @@ function App() {
             </span>
           </div>
           <div className="backgroundActions">
+            <Tooltip title="Search tasks">
+              <IconButton
+                aria-label="Search tasks"
+                aria-expanded={searchOpen}
+                onClick={() => {
+                  setSearchOpen((open) => !open);
+                  setSearch("");
+                }}
+              >
+                <Search />
+              </IconButton>
+            </Tooltip>
             <input
               ref={uploadInput}
               type="file"
@@ -1814,7 +1955,10 @@ function App() {
               tasks={state.tasks}
             />
           )}
-          <form className="quickAdd" onSubmit={addTask}>
+          <form
+            className={`quickAdd ${mobileAddOpen ? "mobileOpen" : ""}`}
+            onSubmit={addTask}
+          >
             <Add />
             <input
               ref={addTaskInput}
@@ -1826,22 +1970,50 @@ function App() {
             <button type="submit" disabled={!addTitle.trim()}>
               Add
             </button>
+            {mobileAddOpen && (
+              <IconButton
+                className="closeCapture"
+                aria-label="Close task entry"
+                onClick={closeMobileAdd}
+              >
+                <Close />
+              </IconButton>
+            )}
           </form>
           <section className="taskList">
-            {visibleTasks.length > 0 && (
+            {searchOpen && (
               <div className="taskFilter">
                 <Search fontSize="small" />
                 <input
+                  autoFocus
                   type="search"
                   aria-label="Find a task in this list"
                   placeholder="Find a task"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <span>{activeTasks.length} tasks</span>
+                <IconButton
+                  size="small"
+                  aria-label="Close search"
+                  onClick={() => {
+                    setSearch("");
+                    setSearchOpen(false);
+                  }}
+                >
+                  <Close fontSize="small" />
+                </IconButton>
               </div>
             )}
-            {activeTasks.map(renderTask)}
+            <SortableList
+              items={activeTasks}
+              onReorder={reorderTask}
+              onDragChange={(active) => {
+                draggingTask.current = active;
+                if (active) swipeStart.current = null;
+              }}
+            >
+              {renderTask}
+            </SortableList>
             {!matchingTasks.length && (
               <div className="empty">
                 <TaskAlt />
@@ -1865,16 +2037,26 @@ function App() {
                 </button>
                 {completedOpen && (
                   <div className="completedTasks" id="completed-tasks">
-                    {completedTasks.map(renderTask)}
+                    {completedTasks.map((task) => renderTask(task, null))}
                   </div>
                 )}
               </section>
             )}
           </section>
         </div>
+        {!mobileOpen && !selectedTask && !mobileAddOpen && (
+          <button
+            className="mobileAddButton"
+            aria-label="Add task"
+            onClick={openMobileAdd}
+          >
+            <Add />
+          </button>
+        )}
       </main>
       <DetailPane
         task={selectedTask}
+        lists={state.lists}
         notificationsReady={notificationsReady}
         onEnableNotifications={async () => {
           try {
@@ -1891,6 +2073,9 @@ function App() {
         onPatchStep={patchStep}
         onDeleteStep={deleteStep}
         onMoveStep={reorderStep}
+        onDragChange={(active) => {
+          draggingTask.current = active;
+        }}
       />
       <Dialog
         open={!!deleteConfirm}
@@ -2015,6 +2200,31 @@ function App() {
             Delete task
           </MenuItem>,
         ]}
+      </ActionMenu>
+      <ActionMenu
+        open={!!listMenu}
+        onClose={closeListMenu}
+        anchorReference="anchorPosition"
+        anchorPosition={
+          listMenu ? { top: listMenu.top, left: listMenu.left } : undefined
+        }
+      >
+        <MenuItem onClick={() => openNewList(listMenu.list)}>
+          Rename list
+        </MenuItem>
+        <MenuItem
+          sx={{ color: "error.main" }}
+          onClick={() => {
+            const list = listMenu.list;
+            closeListMenu();
+            // Wait for the menu's history entry to close before changing views.
+            addEventListener("popstate", () => deleteList(list), {
+              once: true,
+            });
+          }}
+        >
+          Delete list
+        </MenuItem>
       </ActionMenu>
       <Snackbar
         open={!!error}
