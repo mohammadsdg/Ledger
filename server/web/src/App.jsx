@@ -576,14 +576,14 @@ function App() {
         {view === "calendar" && <CalendarPanel value={calendarDate} onChange={setCalendarDate} tasks={state.tasks} />}
         <form className="quickAdd" onSubmit={addTask}><Add /><input ref={addTaskInput} aria-label={`Add a task to ${title}`} placeholder="Add a task" value={addTitle} onChange={(e) => setAddTitle(e.target.value)} /><button type="submit" disabled={!addTitle.trim()}>Add</button></form>
         <section className="taskList">
-          {activeTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={state.lists.find((x) => x.id === task.listId)?.name} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
+          {activeTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
           {!visibleTasks.length && <div className="empty"><TaskAlt /><h2>Nothing here</h2></div>}
           {!!completedTasks.length && <section className={`completedSection ${completedOpen ? "open" : ""}`}>
             <button className="completedToggle" type="button" aria-expanded={completedOpen} aria-controls="completed-tasks" onClick={() => setCompletedOpen((open) => !open)}>
               <ChevronRight /><strong>Completed</strong><span>{completedTasks.length}</span>
             </button>
             {completedOpen && <div className="completedTasks" id="completed-tasks">
-              {completedTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={state.lists.find((x) => x.id === task.listId)?.name} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
+              {completedTasks.map((task) => <TaskRow key={task.id} task={task} currentDay={currentDay} listName={view !== task.listId ? state.lists.find((list) => list.id === task.listId)?.name : null} onOpen={openTask} onToggleDone={(x) => patchTask(x.id, { done: !x.done })} onToggleImportant={(x) => patchTask(x.id, { important: !x.important })} />)}
             </div>}
           </section>}
         </section>
