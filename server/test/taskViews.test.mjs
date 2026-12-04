@@ -1,6 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTaskInView, sortTasks } from "../web/src/taskViews.mjs";
+import { isTaskInView, sortTasks, moveTask } from "../web/src/taskViews.mjs";
+
+test("dragged task order survives refresh while Important stays first", () => {
+  const tasks = [
+    { id: "a", important: false, createdAt: "2026-01-03" },
+    { id: "b", important: false, createdAt: "2026-01-02" },
+    { id: "c", important: false, createdAt: "2026-01-01" },
+    { id: "p", important: true, createdAt: "2025-01-01" },
+  ];
+  const moved = moveTask(tasks, "c", "a", "2026-01-04");
+  assert.deepEqual(
+    sortTasks([...moved].reverse()).map((task) => task.id),
+    ["p", "c", "a", "b"],
+  );
+  assert.equal(moveTask(tasks, "a", "p", "now"), tasks);
+  assert.deepEqual(
+    sortTasks([
+      ...moved,
+      { id: "new", createdAt: "2026-01-05", important: false },
+    ]).map((task) => task.id),
+    ["p", "new", "c", "a", "b"],
+  );
+});
 
 const day = "2026-10-06";
 const customTask = {

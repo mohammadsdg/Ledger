@@ -143,7 +143,7 @@ app.post("/api/archive/:id/restore", route(async (req, res) => {
     const [lists] = await conn.execute("SELECT id FROM lists WHERE id=?", [task.list_id]);
     if (!lists.length) return false;
     const now = Date.now();
-    await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", [task.id, task.list_id, task.title, task.done, task.today, task.my_day, task.important, task.reminder_at, task.due_date, task.repeat_rule, task.note, task.created_at, now]);
+    await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [task.id, task.list_id, task.title, task.done, task.today, task.my_day, task.important, task.reminder_at, task.due_date, task.repeat_rule, task.note, task.created_at, now, task.sort_order]);
     await conn.execute("INSERT INTO steps(id,task_id,title,done,created_at,updated_at,sort_order) SELECT id,task_id,title,done,created_at,updated_at,sort_order FROM task_archive_steps WHERE task_id=?", [task.id]);
     await conn.execute("DELETE FROM task_archive WHERE id=?", [task.id]);
     await conn.execute("DELETE FROM deletions WHERE entity_type='step' AND entity_id IN (SELECT id FROM steps WHERE task_id=?)", [task.id]);
@@ -212,7 +212,7 @@ app.delete("/api/lists/:id", route(async (req, res) => {
       const [taskRows] = await conn.execute("SELECT * FROM tasks WHERE id=?", [taskRef.id]);
       const task = taskRows[0];
       const [steps] = await conn.execute("SELECT * FROM steps WHERE task_id=?", [task.id]);
-      await conn.execute("INSERT INTO task_archive(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),updated_at=VALUES(updated_at),deleted_at=VALUES(deleted_at)", [task.id, task.list_id, task.title, task.done, task.today, task.my_day, task.important, task.reminder_at, task.due_date, task.repeat_rule, task.note, task.created_at, task.updated_at, now]);
+      await conn.execute("INSERT INTO task_archive(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,deleted_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE sort_order=VALUES(sort_order),title=VALUES(title),updated_at=VALUES(updated_at),deleted_at=VALUES(deleted_at)", [task.id, task.list_id, task.title, task.done, task.today, task.my_day, task.important, task.reminder_at, task.due_date, task.repeat_rule, task.note, task.created_at, task.updated_at, now, task.sort_order]);
       for (const step of steps) await conn.execute("INSERT INTO task_archive_steps(id,task_id,title,done,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),done=VALUES(done),sort_order=VALUES(sort_order),updated_at=VALUES(updated_at)", [step.id, step.task_id, step.title, step.done, step.created_at, step.updated_at, step.sort_order]);
       await putDeletion(conn, "task", task.id, now);
     }
@@ -225,7 +225,7 @@ app.delete("/api/lists/:id", route(async (req, res) => {
 }));
 
 app.get("/api/tasks", route(async (req, res) => {
-  let sql = "SELECT id,list_id listId,title,done,my_day myDay,important,reminder_at reminderAt,due_date dueDate,repeat_rule repeatRule,note,created_at createdAt,updated_at updatedAt FROM tasks";
+  let sql = "SELECT id,list_id listId,title,done,my_day myDay,important,reminder_at reminderAt,due_date dueDate,repeat_rule repeatRule,note,sort_order position,created_at createdAt,updated_at updatedAt FROM tasks";
   const where = [], values = [];
   if (req.query.listId) { where.push("list_id=?"); values.push(req.query.listId); }
   if (req.query.today === "true") where.push("my_day=CURRENT_DATE");
@@ -243,7 +243,7 @@ app.post("/api/lists/:listId/tasks", route(async (req, res) => {
   const important = !!req.body?.important;
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.dueDate || "") ? req.body.dueDate : null;
   const task = { id: crypto.randomUUID(), listId: req.params.listId, title, done: false, myDay, important, reminderAt: null, dueDate, repeatRule: null, note: "", steps: [], createdAt: db.toISO(now), updatedAt: db.toISO(now) };
-  await db.pool.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", [task.id, task.listId, title, task.done, !!myDay, myDay, important, null, dueDate, null, "", now, now]);
+  await db.pool.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [task.id, task.listId, title, task.done, !!myDay, myDay, important, null, dueDate, null, "", now, now, null]);
   res.status(201).json(task);
 }));
 app.patch("/api/tasks/:id", route(async (req, res) => {
@@ -251,6 +251,7 @@ app.patch("/api/tasks/:id", route(async (req, res) => {
     const [rows] = await conn.execute("SELECT * FROM tasks WHERE id=? FOR UPDATE", [req.params.id]);
     if (!rows.length) return null;
     const old = rows[0];
+    const position = Number.isSafeInteger(req.body.position) ? req.body.position : old.sort_order;
     const title = typeof req.body.title === "string" && req.body.title.trim() ? req.body.title.trim() : old.title;
     const done = typeof req.body.done === "boolean" ? req.body.done : !!old.done;
     const myDay = req.body.myDay === null ? null : (/^\d{4}-\d{2}-\d{2}$/.test(req.body.myDay || "") ? req.body.myDay : old.my_day);
@@ -265,18 +266,18 @@ app.patch("/api/tasks/:id", route(async (req, res) => {
     const [lists] = await conn.execute("SELECT id FROM lists WHERE id=?", [listId]);
     if (!lists.length) return { invalidList: true };
     const now = Date.now();
-    await conn.execute("UPDATE tasks SET list_id=?,title=?,done=?,today=?,my_day=?,important=?,reminder_at=?,reminder_sent_at=?,due_date=?,repeat_rule=?,note=?,updated_at=? WHERE id=?", [listId, title, done, !!myDay, myDay, important, reminderAt, reminderSentAt, dueDate, repeatRule, note, now, req.params.id]);
+    await conn.execute("UPDATE tasks SET list_id=?,title=?,done=?,today=?,my_day=?,important=?,reminder_at=?,reminder_sent_at=?,due_date=?,repeat_rule=?,note=?,sort_order=?,updated_at=? WHERE id=?", [listId, title, done, !!myDay, myDay, important, reminderAt, reminderSentAt, dueDate, repeatRule, note, position, now, req.params.id]);
     if (!old.done && done && repeatRule) {
       const nextDue = nextOccurrence(dueDate, repeatRule);
       const nextId = crypto.randomUUID();
-      await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", [nextId, listId, title, false, false, null, important, null, nextDue, repeatRule, note, now, now]);
+      await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [nextId, listId, title, false, false, null, important, null, nextDue, repeatRule, note, now, now, null]);
       const [oldSteps] = await conn.execute("SELECT title,sort_order FROM steps WHERE task_id=? ORDER BY COALESCE(sort_order,0),created_at,id", [req.params.id]);
       for (const oldStep of oldSteps) {
         await conn.execute("INSERT INTO steps(id,task_id,title,done,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?)", [crypto.randomUUID(), nextId, oldStep.title, false, now, now, oldStep.sort_order]);
       }
     }
     const [steps] = await conn.execute("SELECT id,task_id taskId,title,done,sort_order position,created_at createdAt,updated_at updatedAt FROM steps WHERE task_id=? ORDER BY COALESCE(sort_order,0),created_at,id", [req.params.id]);
-    return { id: req.params.id, listId, title, done, myDay, important, reminderAt: reminderAt == null ? null : db.toISO(reminderAt), dueDate, repeatRule, note, steps: steps.map((x) => ({ ...x, done: !!x.done, createdAt: db.toISO(x.createdAt), updatedAt: db.toISO(x.updatedAt) })), createdAt: db.toISO(old.created_at), updatedAt: db.toISO(now) };
+    return { id: req.params.id, position, listId, title, done, myDay, important, reminderAt: reminderAt == null ? null : db.toISO(reminderAt), dueDate, repeatRule, note, steps: steps.map((x) => ({ ...x, done: !!x.done, createdAt: db.toISO(x.createdAt), updatedAt: db.toISO(x.updatedAt) })), createdAt: db.toISO(old.created_at), updatedAt: db.toISO(now) };
   });
   if (!task) return res.status(404).json({ error: "Task not found" });
   if (task.invalidList) return res.status(400).json({ error: "Target list not found" });
@@ -331,7 +332,7 @@ app.delete("/api/tasks/:id", route(async (req, res) => {
     const task = tasks[0];
     const [steps] = await conn.execute("SELECT * FROM steps WHERE task_id=?", [req.params.id]);
     const deletedAt = Date.now();
-    await conn.execute("INSERT INTO task_archive(id,list_id,title,done,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE list_id=VALUES(list_id),title=VALUES(title),done=VALUES(done),my_day=VALUES(my_day),important=VALUES(important),reminder_at=VALUES(reminder_at),due_date=VALUES(due_date),repeat_rule=VALUES(repeat_rule),note=VALUES(note),created_at=VALUES(created_at),updated_at=VALUES(updated_at),deleted_at=VALUES(deleted_at)", [task.id, task.list_id, task.title, task.done, task.my_day, task.important, task.reminder_at, task.due_date, task.repeat_rule, task.note, task.created_at, task.updated_at, deletedAt]);
+    await conn.execute("INSERT INTO task_archive(id,list_id,title,done,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,deleted_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE sort_order=VALUES(sort_order),list_id=VALUES(list_id),title=VALUES(title),done=VALUES(done),my_day=VALUES(my_day),important=VALUES(important),reminder_at=VALUES(reminder_at),due_date=VALUES(due_date),repeat_rule=VALUES(repeat_rule),note=VALUES(note),created_at=VALUES(created_at),updated_at=VALUES(updated_at),deleted_at=VALUES(deleted_at)", [task.id, task.list_id, task.title, task.done, task.my_day, task.important, task.reminder_at, task.due_date, task.repeat_rule, task.note, task.created_at, task.updated_at, deletedAt, task.sort_order]);
     for (const step of steps) await conn.execute("INSERT INTO task_archive_steps(id,task_id,title,done,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),done=VALUES(done),sort_order=VALUES(sort_order),updated_at=VALUES(updated_at)", [step.id, step.task_id, step.title, step.done, step.created_at, step.updated_at, step.sort_order]);
     const [result] = await conn.execute("DELETE FROM tasks WHERE id=?", [req.params.id]);
     if (!result.affectedRows) return false;
@@ -363,12 +364,12 @@ app.post("/api/sync", route(async (req, res) => {
       if (!lists.length) continue;
       const [existing] = await conn.execute("SELECT done,updated_at updatedAt FROM tasks WHERE id=? FOR UPDATE", [task.id]);
       const myDay = /^\d{4}-\d{2}-\d{2}$/.test(task.myDay || "") ? task.myDay : (task.today ? new Date().toISOString().slice(0, 10) : null);
-      await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE list_id=IF(VALUES(updated_at)>updated_at,VALUES(list_id),list_id),title=IF(VALUES(updated_at)>updated_at,VALUES(title),title),done=IF(VALUES(updated_at)>updated_at,VALUES(done),done),today=IF(VALUES(updated_at)>updated_at,VALUES(today),today),my_day=IF(VALUES(updated_at)>updated_at,VALUES(my_day),my_day),important=IF(VALUES(updated_at)>updated_at,VALUES(important),important),reminder_sent_at=IF(VALUES(updated_at)>updated_at AND NOT (VALUES(reminder_at)<=>reminder_at),NULL,reminder_sent_at),reminder_at=IF(VALUES(updated_at)>updated_at,VALUES(reminder_at),reminder_at),due_date=IF(VALUES(updated_at)>updated_at,VALUES(due_date),due_date),repeat_rule=IF(VALUES(updated_at)>updated_at,VALUES(repeat_rule),repeat_rule),note=IF(VALUES(updated_at)>updated_at,VALUES(note),note),updated_at=GREATEST(updated_at,VALUES(updated_at))", [task.id, task.listId, String(task.title).trim(), !!task.done, !!myDay, myDay, !!task.important, task.reminderAt ? db.toMillis(task.reminderAt) : null, task.dueDate || null, task.repeatRule || null, task.note || "", db.toMillis(task.createdAt, updated), updated]);
+      await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE sort_order=IF(VALUES(updated_at)>updated_at,COALESCE(VALUES(sort_order),sort_order),sort_order),list_id=IF(VALUES(updated_at)>updated_at,VALUES(list_id),list_id),title=IF(VALUES(updated_at)>updated_at,VALUES(title),title),done=IF(VALUES(updated_at)>updated_at,VALUES(done),done),today=IF(VALUES(updated_at)>updated_at,VALUES(today),today),my_day=IF(VALUES(updated_at)>updated_at,VALUES(my_day),my_day),important=IF(VALUES(updated_at)>updated_at,VALUES(important),important),reminder_sent_at=IF(VALUES(updated_at)>updated_at AND NOT (VALUES(reminder_at)<=>reminder_at),NULL,reminder_sent_at),reminder_at=IF(VALUES(updated_at)>updated_at,VALUES(reminder_at),reminder_at),due_date=IF(VALUES(updated_at)>updated_at,VALUES(due_date),due_date),repeat_rule=IF(VALUES(updated_at)>updated_at,VALUES(repeat_rule),repeat_rule),note=IF(VALUES(updated_at)>updated_at,VALUES(note),note),updated_at=GREATEST(updated_at,VALUES(updated_at))", [task.id, task.listId, String(task.title).trim(), !!task.done, !!myDay, myDay, !!task.important, task.reminderAt ? db.toMillis(task.reminderAt) : null, task.dueDate || null, task.repeatRule || null, task.note || "", db.toMillis(task.createdAt, updated), updated, Number.isSafeInteger(task.position) ? task.position : null]);
       await conn.execute("DELETE FROM deletions WHERE entity_type='task' AND entity_id=? AND deleted_at<?", [task.id, updated]);
       await conn.execute("DELETE FROM task_archive WHERE id=? AND deleted_at<?", [task.id, updated]);
       if (existing.length && !existing[0].done && task.done && task.repeatRule && updated > Number(existing[0].updatedAt)) {
         const nextId = crypto.randomUUID(), now = Date.now();
-        await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", [nextId, task.listId, String(task.title).trim(), false, false, null, !!task.important, null, nextOccurrence(task.dueDate, task.repeatRule), task.repeatRule, task.note || "", now, now]);
+        await conn.execute("INSERT INTO tasks(id,list_id,title,done,today,my_day,important,reminder_at,due_date,repeat_rule,note,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [nextId, task.listId, String(task.title).trim(), false, false, null, !!task.important, null, nextOccurrence(task.dueDate, task.repeatRule), task.repeatRule, task.note || "", now, now, null]);
         for (const step of task.steps || []) await conn.execute("INSERT INTO steps(id,task_id,title,done,created_at,updated_at,sort_order) VALUES(?,?,?,?,?,?,?)", [crypto.randomUUID(), nextId, String(step.title || "").trim().slice(0, 500), false, now, now, Number.isSafeInteger(step.position) ? step.position : null]);
       }
     }

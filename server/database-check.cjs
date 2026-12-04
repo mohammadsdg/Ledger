@@ -97,6 +97,8 @@ async function applySchema(connection) {
     );
     // Simulate the previous schema with real data, then upgrade twice.
     await connection.query("ALTER TABLE steps DROP COLUMN sort_order");
+    await connection.query("ALTER TABLE tasks DROP COLUMN sort_order");
+    await connection.query("ALTER TABLE task_archive DROP COLUMN sort_order");
     await connection.query(
       "ALTER TABLE task_archive_steps DROP COLUMN sort_order",
     );
@@ -108,6 +110,8 @@ async function applySchema(connection) {
       ["First", "Second"],
     );
     const updatedAt = new Date().toISOString();
+    state.tasks[0].position = 7;
+    state.tasks[0].updatedAt = updatedAt;
     state.tasks[0].steps = state.tasks[0].steps.map((step) => ({
       ...step,
       position: step.id === b ? 0 : 1,
@@ -116,6 +120,7 @@ async function applySchema(connection) {
     state.lists.find((item) => item.id === list.id).name = "Projects";
     state.lists.find((item) => item.id === list.id).updatedAt = updatedAt;
     state = await api("/sync", "POST", state);
+    assert.equal(state.tasks[0].position, 7);
     assert.equal(
       state.lists.find((item) => item.id === list.id).name,
       "Projects",
@@ -161,6 +166,7 @@ async function applySchema(connection) {
       [b, a, added.id],
     );
     state = await api(`/archive/${task.id}/restore`, "POST");
+    assert.equal(state.tasks.find((item) => item.id === task.id).position, 7);
     assert.deepEqual(
       state.tasks
         .find((item) => item.id === task.id)
