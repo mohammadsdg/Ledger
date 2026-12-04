@@ -7,11 +7,12 @@ export function sortSteps(steps = []) {
   );
 }
 
-export function moveStep(steps, id, direction, updatedAt) {
+export function moveStep(steps, id, targetId, updatedAt) {
   const ordered = sortSteps(steps);
   const index = ordered.findIndex((step) => step.id === id);
-  const target = index + direction;
-  if (index < 0 || target < 0 || target >= ordered.length) return steps;
-  [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+  const target = ordered.findIndex((step) => step.id === targetId);
+  if (index < 0 || target < 0 || index === target) return steps;
+  const [moved] = ordered.splice(index, 1);
+  ordered.splice(target, 0, moved);
   return ordered.map((step, position) => ({ ...step, position, updatedAt }));
 }

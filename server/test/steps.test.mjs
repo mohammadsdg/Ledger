@@ -9,17 +9,17 @@ test("steps can move both ways and retain order after a sync shuffle", () => {
     title: id,
     done: id === "b",
   }));
-  const moved = moveStep(steps, "c", -1, "2026-10-02");
+  const moved = moveStep(steps, "c", "b", "2026-10-02");
   assert.deepEqual(
     sortSteps([...moved].reverse()).map((step) => step.id),
     ["a", "c", "b"],
   );
   assert.equal(moved[2].done, true);
   assert.deepEqual(
-    moveStep(moved, "c", 1, "2026-10-03").map((step) => step.id),
+    moveStep(moved, "c", "b", "2026-10-03").map((step) => step.id),
     ["a", "b", "c"],
   );
-  assert.equal(moveStep(steps, "a", -1, "now"), steps);
-  assert.equal(moveStep(steps, "c", 1, "now"), steps);
+  assert.equal(moveStep(steps, "a", "a", "now"), steps);
+  assert.equal(moveStep(steps, "c", "c", "now"), steps);
   assert.equal(steps[2].id, "c");
 });

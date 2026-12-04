@@ -5,7 +5,7 @@
   "main": "server.js",
   "type": "commonjs",
   "engines": {
-    "node": "\u003e=20.19.0"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "build": "vite build",
@@ -13,11 +13,14 @@
     "prestart": "npm run build",
     "start": "node server.js",
     "test": "node --test",
-    "check": "node --check server.js \u0026\u0026 node --check db.js \u0026\u0026 node --test \u0026\u0026 vite build",
-    "test:browser": "npm run build \u0026\u0026 node browser-check.mjs",
+    "check": "node --check server.js && node --check db.js && node --test && vite build",
+    "test:browser": "npm run build && node browser-check.mjs",
     "test:database": "node database-check.cjs"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^7.3.4",
