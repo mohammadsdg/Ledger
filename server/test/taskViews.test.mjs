@@ -1,9 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTaskInView } from "../web/src/taskViews.mjs";
+import { isTaskInView, sortTasks } from "../web/src/taskViews.mjs";
 
 const day = "2026-10-06";
 const customTask = { listId: "work", myDay: null, important: false, dueDate: null, reminderAt: null };
+
+test("important tasks come first, with newest tasks first within each priority", () => {
+  const tasks = [
+    { id: "old", createdAt: "2026-10-01", important: false },
+    { id: "priority", createdAt: "2026-09-01", important: true },
+    { id: "new", createdAt: "2026-10-02", important: false },
+    { id: "new-priority", createdAt: "2026-10-02", important: true },
+  ];
+  const expected = ["new-priority", "priority", "new", "old"];
+  assert.deepEqual(sortTasks(tasks).map((task) => task.id), expected);
+  assert.deepEqual(sortTasks([...tasks].reverse()).map((task) => task.id), expected);
+  assert.equal(tasks[0].id, "old");
+  assert.deepEqual(sortTasks(tasks.map((task) => ({ ...task, important: task.id === "new" }))).map((task) => task.id), ["new", "new-priority", "old", "priority"]);
+});
 
 test("ordinary custom-list tasks stay out of All tasks", () => {
   assert.equal(isTaskInView(customTask, "all", day), false);

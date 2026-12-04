@@ -11,7 +11,7 @@ import {
   ToggleButtonGroup, Tooltip,
 } from "@mui/material";
 import { DateCalendar, TimeClock } from "@mui/x-date-pickers";
-import { isTaskInView } from "./taskViews.mjs";
+import { isTaskInView, sortTasks } from "./taskViews.mjs";
 import { emptyState, normalizeState, readCachedState, readOutbox, removeCachedState, removeOutbox, writeCachedState, writeOutbox } from "./offlineState.mjs";
 import { formatJalali, formatReminderTime, moment, setReminderPeriod, toStorageDate } from "./dates.mjs";
 
@@ -429,8 +429,8 @@ function App() {
   const selectedTask = state.tasks.find((task) => task.id === selectedId);
   const selectedDateKey = toStorageDate(calendarDate);
   const visibleTasks = useMemo(() => view === "calendar" ? state.tasks.filter((task) => task.dueDate === selectedDateKey || task.myDay === selectedDateKey || (task.reminderAt && toStorageDate(moment(task.reminderAt)) === selectedDateKey)) : state.tasks.filter((task) => isTaskInView(task, view, currentDay)), [state.tasks, view, currentDay, selectedDateKey]);
-  const activeTasks = useMemo(() => visibleTasks.filter((task) => !task.done), [visibleTasks]);
-  const completedTasks = useMemo(() => visibleTasks.filter((task) => task.done), [visibleTasks]);
+  const activeTasks = useMemo(() => sortTasks(visibleTasks.filter((task) => !task.done)), [visibleTasks]);
+  const completedTasks = useMemo(() => sortTasks(visibleTasks.filter((task) => task.done)), [visibleTasks]);
   const counts = useMemo(() => Object.fromEntries([...views.map((x) => x.id), ...state.lists.map((x) => x.id)].map((id) => [id, state.tasks.filter((task) => !task.done && (id === "calendar" ? task.dueDate === selectedDateKey || task.myDay === selectedDateKey : isTaskInView(task, id, currentDay))).length])), [state, currentDay, selectedDateKey]);
   const title = views.find((x) => x.id === view)?.label || state.lists.find((x) => x.id === view)?.name || "Tasks";
 
@@ -471,7 +471,7 @@ function App() {
     const listId = ["today", "important", "planned", "calendar", "all"].includes(view) ? "all" : view;
     const timestamp = nowISO();
     const task = { id: makeId(), listId, title, done: false, myDay: view === "today" ? currentDay : view === "calendar" ? selectedDateKey : null, important: view === "important", reminderAt: null, dueDate: view === "planned" ? currentDay : view === "calendar" ? selectedDateKey : null, repeatRule: null, note: "", steps: [], createdAt: timestamp, updatedAt: timestamp };
-    commitState((old) => ({ ...old, tasks: [...old.tasks, task] }));
+    commitState((old) => ({ ...old, tasks: [task, ...old.tasks] }));
     setAddTitle("");
     if (navigator.onLine) await load();
   }
