@@ -152,11 +152,22 @@ ENV
 
 apply_schema() {
   load_env
-  local defaults_file
+  [[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ ]] || fail "Invalid database name."
+  local defaults_file schema_file
+  schema_file="$(mktemp)"; chmod 600 "$schema_file"
+  sed -e "s/CREATE DATABASE IF NOT EXISTS ledger /CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` /" \
+      -e "s/^USE ledger;/USE \`$DB_NAME\`;/" "$ROOT_DIR/schema.sql" > "$schema_file"
+  # The application account only has data permissions. Local schema upgrades
+  # use the same administrator connection that creates the database at install.
+  if [[ "$DB_HOST" == "127.0.0.1" || "$DB_HOST" == "localhost" ]]; then
+    as_root mysql "$DB_NAME" < "$schema_file"
+    rm -f "$schema_file"
+    return
+  fi
   defaults_file="$(mktemp)"; chmod 600 "$defaults_file"
   printf '[client]\nhost=%s\nport=%s\nuser=%s\npassword=%s\n' "$DB_HOST" "$DB_PORT" "$DB_USER" "$DB_PASSWORD" > "$defaults_file"
-  mysql --defaults-extra-file="$defaults_file" "$DB_NAME" < "$ROOT_DIR/schema.sql"
-  rm -f "$defaults_file"
+  mysql --defaults-extra-file="$defaults_file" "$DB_NAME" < "$schema_file"
+  rm -f "$defaults_file" "$schema_file"
 }
 
 build_app() {
@@ -177,6 +188,7 @@ install_ledger() {
 update_ledger() {
   load_env
   if [[ -d "$ROOT_DIR/.git" ]]; then git -C "$ROOT_DIR" pull --ff-only; fi
+  apply_schema
   build_app
   if systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend 2>/dev/null | grep -q "${SERVICE_NAME}.service"; then
     as_root systemctl restart "$SERVICE_NAME"
